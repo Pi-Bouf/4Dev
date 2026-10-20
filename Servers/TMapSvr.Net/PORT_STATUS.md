@@ -1648,7 +1648,6 @@ it is an **event machine** over three DB tables. Until now the port had the *beh
 the C++ `CTBLAICommand`/`CTBLAICondition`/`CTBLAIChart` queries (DBAccess.h:365-414):
 
 | Table | Columns | Becomes |
-|---|---|---|
 | `TAICMDCHART` | `dwCmdID, bCmdType` | `AiCommandTemplate` — the opcode (`AI_COMMAND`, 15 kinds) |
 | `TAICONCHART` | `dwCmdID, dwConditionID, bConditionType` | its `AiCondition` guards (`AI_CONDITION`, 3 kinds) |
 | `TAICHART` | `dwTriggerID, dwCmdID, dwDelay, bTriggerType, bAIType, bLoop` | `AiScript` — per `bAIType`, a 14-slot trigger table of trigger-id → ordered `AiBinding`s |
@@ -1782,15 +1781,16 @@ The phase write-ups above stop at Phase 46; what followed is recorded in the com
 - **S7f** — meeting rooms: the five small conference rooms (maps 1101–1105, an entry ticket) taken by their chief through the
   portal; the chief's invites through the world (busy players refuse); the room closed and everyone sent to the hall when the
   chief leaves, logs out, is called to battle or after an hour; saved at the hall; peace zones; no member recall from a room.
+- **S7g** — the drained HP/MP given back to the attacker (`MW_GETBLOOD_REQ`: draining did nothing before), the magic mirror
+  (a missed physical skill turned on a player or monster attacker), the doppelganger's looks (`CS_OTHERSELF`), SMS letters
+  (`TSaveSMS`), `CS_RESETHOST` (a no-op in the C++).
 
-## 🚧 Not yet ported — the roadmap
+## ✅ The roadmap is done
 
 Found by diffing the C++ `ON_RECEIVE` table (621 handlers enabled outside the BoW/BR builds) against the .NET dispatch
-(October 2026). What is left that does something:
-
-| Batch | What | C++ handlers |
-|---|---|---|
-| S7g | **Misc** — monster tempt/evolve, blood, magic mirror, reset host, other-self, SMS | `MW_MONTEMPT*`, `MW_GETBLOOD`, `MW_MAGICMIRROR`, `CS_RESETHOST`, `CS_OTHERSELF`, `CS_SMSSEND` |
+(October 2026). Every batch is done (S7g closed the list); what remains on purpose:
+- **5.0's three-copy Evocate** (`MW_MONTEMPTEVO`) — the old self-cast is kept by choice (MapService.Tame.cs).
+- **Auto skills** (an equipped skill firing on a hit, with the mirror-type one) and the **mirror for a summon's hit**.
 
 Not needed here:
 - **`DM_*`** — the C++ queues its database calls through its own `DM_*` messages; the .NET handlers call the database

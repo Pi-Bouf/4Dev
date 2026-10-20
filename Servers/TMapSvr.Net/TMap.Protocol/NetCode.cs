@@ -1058,6 +1058,12 @@ public static class Msg
     public const ushort MW_RESETCONNECTION_REQ = MW_BASE + 0x0040;
     public const ushort MW_RESETCONNECTION_ACK = MW_BASE + 0x0041;
     public const ushort MW_GETBLOOD_ACK = MW_BASE + 0x008A;   // HP/MP lifedrain (MTYPE_HI/MI) → world grants it to the attacker
+    public const ushort MW_GETBLOOD_REQ = MW_BASE + 0x0089;   // dwCharID · dwKey · dwAtkID · bAtkType · bBloodType · dwBlood (MapService.MiscLeftovers.cs)
+    public const ushort CS_RESETHOST_REQ = CS_MAP + 0x00E9;   // dwMonID · bChannel · wMapID — a no-op in the C++
+    public const ushort CS_OTHERSELF_REQ = CS_MAP + 0x0137;   // dwHostID · dwMonID
+    public const ushort CS_OTHERSELF_ACK = CS_MAP + 0x0138;   // the doppelganger's host: looks + gear
+    public const ushort CS_SMSSEND_REQ = CS_MAP + 0x0153;     // bInven · bItem · bType · strTarget · strMsg
+    public const ushort CS_SMSSEND_ACK = CS_MAP + 0x0154;     // bResult · bType · strTarget
     public const ushort MW_CONLIST_REQ = MW_BASE + 0x00BF;
     public const ushort MW_CONLIST_ACK = MW_BASE + 0x00C0;
     public const ushort MW_ENTERSOLOMAP_REQ = MW_BASE + 0x00C1;

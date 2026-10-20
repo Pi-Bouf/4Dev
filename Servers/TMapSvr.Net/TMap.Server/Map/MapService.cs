@@ -48,6 +48,7 @@ public sealed partial class MapService
         GmStore = gameDb;
         CashStore = gameDb;
         SecureStore = gameDb;
+        SmsStore = gameDb;
         _templates = templates;
         _log = log;
     }
@@ -308,6 +309,9 @@ public sealed partial class MapService
                 case Msg.CS_WARLORDSAY_REQ: await OnCS_WARLORDSAY_REQ(session, r); break;
                 case Msg.CS_WARCOUNTRYBALANCE_REQ: OnCS_WARCOUNTRYBALANCE_REQ(session); break;              // MapService.CountryBalance.cs
                 case Msg.CS_MEETINGROOM_REQ: OnCS_MEETINGROOM_REQ(session, r); break;                       // MapService.MeetingRoom.cs
+                case Msg.CS_OTHERSELF_REQ: OnCS_OTHERSELF_REQ(session, r); break;                           // MapService.MiscLeftovers.cs
+                case Msg.CS_SMSSEND_REQ: await OnCS_SMSSEND_REQ(session, r); break;
+                case Msg.CS_RESETHOST_REQ: break;                                                           // its C++ body is commented out
                 case Msg.CS_MONITEMLOTTERY_REQ: OnCS_MONITEMLOTTERY_REQ(session, r); break;                 // MapService.LootLottery.cs
                 case Msg.CS_RPSSTART_REQ: OnCS_RPSSTART_REQ(session, r); break;                             // MapService.Rps.cs
                 case Msg.CS_RPSGAME_REQ: OnCS_RPSGAME_REQ(session, r); break;
@@ -506,6 +510,7 @@ public sealed partial class MapService
                 case Msg.MW_EVENTQUARTER_REQ: OnMW_EVENTQUARTER_REQ(r); break;
                 case Msg.MW_RPSGAME_REQ: OnMW_RPSGAME_REQ(r); break;                                        // MapService.Rps.cs
                 case Msg.MW_MEETINGROOM_REQ: OnMW_MEETINGROOM_REQ(r); break;                                // MapService.MeetingRoom.cs
+                case Msg.MW_GETBLOOD_REQ: OnMW_GETBLOOD_REQ(r); break;                                      // MapService.MiscLeftovers.cs
                 case Msg.MW_RPSGAMECHANGE_REQ: OnMW_RPSGAMECHANGE_REQ(r); break;
                 case Msg.MW_EVENTMSGLOTTERY_REQ: OnMW_EVENTMSGLOTTERY_REQ(r); break;                        // MapService.SoulLottery.cs
                 case Msg.MW_SOULMATE_REQ: OnMW_SOULMATE_REQ(r); break;                                    // MapService.Soulmate.cs

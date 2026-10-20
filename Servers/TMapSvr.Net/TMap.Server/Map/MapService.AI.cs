@@ -152,6 +152,12 @@ public sealed partial class MapService
         // CalcDamage, so it can never become a block). A successful roll returns the shield's defence power,
         // which is ADDED to normal defence (additive reduction — the 5/7 floor still holds) and flags HT_BLOCK.
         byte hitType = HitTypeVsPlayer(CombatRng, mon.GetCritProb(), mon.GetAttackLevel());
+        if (_templates.Skills.TryGetValue(skillId, out var turned) && MirrorTurns(target, mon.Id, Monster.OtMon, turned, hitType))
+        {   // the magic mirror: the monster takes its own skill, from the mirror's holder (MapService.MiscLeftovers.cs)
+            HitMonster(target, MonsterPower(mon, target), target.CharId, OtPc, target.CharId, turned, skillLevel, e.CanSelect, mon,
+                actId, aniId, skillId, forceMiss: false, triple: false, atkX, atkY, atkZ, defX, defY, defZ, forceHit: true);
+            return;
+        }
         uint shieldDp = hitType == HtMiss ? 0u : StatEngine.ShieldBlockDp(target, CombatRng, _templates); // physical melee
         uint dp = StatEngine.DefendPower(target, _templates) + shieldDp;
         int a = Math.Max((int)(mon.GetMinAp() - dp), 5);          // C++ CalcDamage floors (min 5 / max 7)
