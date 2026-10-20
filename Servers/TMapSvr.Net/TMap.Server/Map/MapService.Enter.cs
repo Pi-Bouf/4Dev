@@ -214,6 +214,7 @@ public sealed partial class MapService
         await RefreshGuildSkills(s, notify: false);
         await LoadProtected(ch);                                // C++ OnDM_LOADCHAR_REQ (MapService.Social.cs)
         await LoadAuctionLists(ch);                             // … and its auction lists (MapService.Auction.cs)
+        await LoadSecureCode(s, ch);                            // … and the account's security code (MapService.SecureCode.cs)
         if (s.Char != ch) return;
 
         // This is where the client actually receives its character (see agent analysis, item 5).
@@ -412,9 +413,9 @@ public sealed partial class MapService
         var ch = s.Char!;
         var w = new PacketWriter(Msg.CS_CHARINFO_ACK, capacity: 512);
         w.WriteUInt32(ch.CharId);
-        w.WriteByte(0);              // secure code created
-        w.WriteByte(0);              // secure code currently unlocked
-        w.WriteByte(0);              // secure code disabled
+        w.WriteByte((byte)(ch.Secure is not null ? 1 : 0));   // secure code made (MapService.SecureCode.cs)
+        w.WriteByte((byte)(ch.SecureUnlocked ? 1 : 0));        // unlocked this session
+        w.WriteByte((byte)(ch.Secure?.Disabled == true ? 1 : 0));   // switched off
         w.WriteUInt16(ch.TitleId);
         w.WriteString(ch.Name);
         w.WriteByte(ch.StartAct);

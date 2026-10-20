@@ -1774,6 +1774,11 @@ The phase write-ups above stop at Phase 46; what followed is recorded in the com
 - **S7c** — the GM tools: an operator's move, move to a player, gifts and chat bans; the world's gifts, chat bans, positions,
   lines, item states and help messages; chat bans held on chat and comments; the map level kick-out; the control server's link
   (`ControlIp`: announcements, kicks, the monster spawn finder and actions, castle info, the monitor).
+- **S7d** — the security code (PIN, per account, `TSECURECODE`): made, changed, switched off and on, unlocked, checked, locked
+  24 h after ten wrong tries; while it is on and not unlocked, the 38 item, money, mail, guild, friend, store, auction and cash
+  requests the C++ guards are refused (the client asks the code).
+- **S7e** — cloaks: the guild mark on a cloak, and the account's custom cloak looks (list, and put on the worn cloak for 4000
+  medals).
 
 ## 🚧 Not yet ported — the roadmap
 
@@ -1782,8 +1787,6 @@ Found by diffing the C++ `ON_RECEIVE` table (621 handlers enabled outside the Bo
 
 | Batch | What | C++ handlers |
 |---|---|---|
-| S7d | **Security code** (PIN) — create, change, enable, disable, unlock, check | `CS_SC_*` |
-| S7e | **Cloaks** — custom cloak list/change, guild cloak | `CS_CUSTOMCLOAK_*`, `CS_REGGUILDCLOAK` |
 | S7f | **Meeting rooms** | `CS_/MW_/SM_MEETINGROOM` |
 | S7g | **Misc** — monster tempt/evolve, blood, magic mirror, reset host, other-self, SMS | `MW_MONTEMPT*`, `MW_GETBLOOD`, `MW_MAGICMIRROR`, `CS_RESETHOST`, `CS_OTHERSELF`, `CS_SMSSEND` |
 

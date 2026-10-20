@@ -11,7 +11,7 @@ namespace TMap.Server.Map;
 /// an item. Moving swaps two bag ids. The bag rows themselves persist with the full inventory save, as in the
 /// C++ (<c>TSaveInven</c> at char save); the items inside go through the incremental path.</para>
 ///
-/// <para><b>Not ported:</b> the secure-code lock on removing/moving bags (secure codes are unported), and the
+/// <para>The security-code lock on removing/moving bags is MapService.SecureCode.cs'. <b>Not ported:</b> the
 /// bag capacity from the template (<c>m_bSlotCount</c> is not loaded — every bag uses the default).</para>
 /// </summary>
 public sealed partial class MapService

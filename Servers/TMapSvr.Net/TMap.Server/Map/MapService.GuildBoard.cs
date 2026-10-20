@@ -22,7 +22,7 @@ namespace TMap.Server.Map;
 /// texture) than the C++ world writes — the world's layout is used both ways here; and an item taken out of a cabinet stack
 /// came back with the stack's own row id (two rows, one id) — it gets a fresh id. <b>Deviations:</b> the money and exp a
 /// contribution takes are saved with the character (no separate <c>TSaveMoney</c> / <c>TSaveExp</c>); the database answers
-/// come back on the next timer tick. <b>Not ported:</b> the security-code lock, the UDP guild log; <c>CS_GUILDLOCALRETURN</c>
+/// come back on the next timer tick. <b>Not ported:</b> the UDP guild log (the security-code lock is MapService.SecureCode.cs'); <c>CS_GUILDLOCALRETURN</c>
 /// does nothing in the C++ either.</para>
 /// </summary>
 public sealed partial class MapService

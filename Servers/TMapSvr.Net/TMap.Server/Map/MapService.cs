@@ -47,6 +47,7 @@ public sealed partial class MapService
         HeroStore = gameDb;
         GmStore = gameDb;
         CashStore = gameDb;
+        SecureStore = gameDb;
         _templates = templates;
         _log = log;
     }
@@ -114,6 +115,7 @@ public sealed partial class MapService
         {
             if (session.IsControl) { DispatchControl(session, r); return; }                     // the admin tool's link (MapService.Gm.cs)
             if (TournamentRefuses(session, r.Id)) return;                                       // MapService.TournamentMatch.cs
+            if (SecureRefuses(session, r.Id)) return;                                           // the security code (MapService.SecureCode.cs)
             switch (r.Id)
             {
                 case Msg.CS_CONNECT_REQ: await OnCS_CONNECT_REQ(session, r); break;
@@ -274,6 +276,16 @@ public sealed partial class MapService
                 case Msg.CS_CMGIFT_REQ: OnCS_CMGIFT_REQ(session, r); break;
                 case Msg.CS_CHATBAN_REQ: OnCS_CHATBAN_REQ(session, r); break;
                 case Msg.CS_KICKOUTMAP_REQ: OnCS_KICKOUTMAP_REQ(session); break;
+                case Msg.CS_SC_CREATECODE_REQ: OnCS_SC_CREATECODE_REQ(session, r); break;            // MapService.SecureCode.cs
+                case Msg.CS_SC_CHANGECODE_REQ: OnCS_SC_CHANGECODE_REQ(session, r); break;
+                case Msg.CS_SC_DISABLECODE_REQ: OnCS_SC_DISABLECODE_REQ(session, r); break;
+                case Msg.CS_SC_ENABLECODE_REQ: OnCS_SC_ENABLECODE_REQ(session); break;
+                case Msg.CS_SC_UNLOCK_REQ: OnCS_SC_UNLOCK_REQ(session, r); break;
+                case Msg.CS_SC_CHECKCODE_REQ: OnCS_SC_CHECKCODE_REQ(session, r); break;
+                case Msg.CS_SC_GETLOCKTIME_REQ: OnCS_SC_GETLOCKTIME_REQ(session); break;
+                case Msg.CS_REGGUILDCLOAK_REQ: OnCS_REGGUILDCLOAK_REQ(session, r); break;            // MapService.Cloak.cs
+                case Msg.CS_CUSTOMCLOAK_LIST_REQ: await OnCS_CUSTOMCLOAK_LIST_REQ(session); break;
+                case Msg.CS_CUSTOMCLOAK_CHANGE_REQ: await OnCS_CUSTOMCLOAK_CHANGE_REQ(session, r); break;
                 case Msg.CS_CASHSHOPITEMLIST_REQ: await OnCS_CASHSHOPITEMLIST_REQ(session, r); break;    // MapService.CashShop.cs
                 case Msg.CS_CASHITEMBUY_REQ: await OnCS_CASHITEMBUY_REQ(session, r); break;
                 case Msg.CS_CASHITEMPRESENT_REQ: await OnCS_CASHITEMPRESENT_REQ(session, r); break;

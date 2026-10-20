@@ -17,7 +17,7 @@ namespace TMap.Server.Map;
 /// takes HP from a party member, nearby, who chose it as soulmate (down to 65% of theirs).</item>
 /// </list>
 /// <para>The level reached is now told to the world (<c>MW_LEVELUP_ACK</c>, C++ GainExp), so the world ends a bond 10 levels apart.
-/// <b>Not ported:</b> the security-code lock on choosing (as for the guild).</para>
+/// The security-code lock on choosing is MapService.SecureCode.cs'.</para>
 /// </summary>
 public sealed partial class MapService
 {

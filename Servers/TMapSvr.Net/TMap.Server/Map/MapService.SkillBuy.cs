@@ -16,9 +16,8 @@ namespace TMap.Server.Map;
 /// the level chart's money for the level it needs (× the skill's <c>fPrice</c>) and <c>TSKILLPOINTCHART</c>'s skill
 /// points, and needs the character level, enough points already spent in the skill's tab and the parent skill.</para>
 ///
-/// <para>The NPC's discount (<c>GetDiscountRate</c>, MapService.Fort.cs) comes off the price. <b>Not ported:</b> the 5.0
-/// secure-code lock
-/// and the skill log (<c>SendDM_LOGSKILL_REQ</c>). The C++ reads <c>pNextLevel-&gt;m_dwMoney</c> before checking it for
+/// <para>The NPC's discount (<c>GetDiscountRate</c>, MapService.Fort.cs) comes off the price; the security-code lock is
+/// MapService.SecureCode.cs'. <b>Not ported:</b> the skill log (<c>SendDM_LOGSKILL_REQ</c>). The C++ reads <c>pNextLevel-&gt;m_dwMoney</c> before checking it for
 /// null; a missing level row is answered <c>SKILL_ALREADY</c> here instead of crashing.</para>
 /// </summary>
 public sealed partial class MapService

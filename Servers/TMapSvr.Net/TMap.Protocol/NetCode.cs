@@ -992,6 +992,30 @@ public static class Msg
     public const ushort CS_ADDTOBRQUEUE_ACK = CS_MAP + 0x0383;           // bResult · dwTick
     public const ushort CS_VOTEFORBRMAP_REQ = CS_MAP + 0x0384;           // strMap · bMode
     public const ushort CS_CMTELEPORTBATTLEMODE_REQ = CS_MAP + 0x0500;   // bType (operators)
+
+    // ---- the security code (S7d, MapService.SecureCode.cs) ----
+    public const ushort CS_SC_CREATECODE_REQ = CS_MAP + 0x0300;          // strCode
+    public const ushort CS_SC_CREATECODE_ACK = CS_MAP + 0x0301;          // bResult
+    public const ushort CS_SC_CHANGECODE_REQ = CS_MAP + 0x0302;          // strOldCode · strNewCode
+    public const ushort CS_SC_CHANGECODE_ACK = CS_MAP + 0x0303;          // bResult · bTries
+    public const ushort CS_SC_DISABLECODE_REQ = CS_MAP + 0x0304;         // strCode
+    public const ushort CS_SC_DISABLECODE_ACK = CS_MAP + 0x0305;         // bResult · bTries
+    public const ushort CS_SC_ENABLECODE_REQ = CS_MAP + 0x0306;
+    public const ushort CS_SC_ENABLECODE_ACK = CS_MAP + 0x0307;          // bResult
+    public const ushort CS_SC_UNLOCK_REQ = CS_MAP + 0x0308;              // strCode
+    public const ushort CS_SC_UNLOCK_ACK = CS_MAP + 0x0309;              // bResult · bTries
+    public const ushort CS_SC_CHECKCODE_REQ = CS_MAP + 0x0310;           // strCode
+    public const ushort CS_SC_CHECKCODE_ACK = CS_MAP + 0x0311;           // bResult · bTries
+    public const ushort CS_SC_GETLOCKTIME_REQ = CS_MAP + 0x0312;
+    public const ushort CS_SC_GETLOCKTIME_ACK = CS_MAP + 0x0313;         // bHours · bMinutes
+
+    // ---- cloaks (S7e, MapService.Cloak.cs) ----
+    public const ushort CS_REGGUILDCLOAK_REQ = CS_MAP + 0x0217;          // bInvenID · bItemID · bReg
+    public const ushort CS_REGGUILDCLOAK_ACK = CS_MAP + 0x0218;          // bResult · bInvenID · bItemID · bReg
+    public const ushort CS_CUSTOMCLOAK_LIST_ACK = CS_MAP + 0x0395;       // wCount {wID · dDateCreate(INT64)}
+    public const ushort CS_CUSTOMCLOAK_CHANGE_ACK = CS_MAP + 0x0396;     // dwCharID · wID · bRet
+    public const ushort CS_CUSTOMCLOAK_LIST_REQ = CS_MAP + 0x0397;
+    public const ushort CS_CUSTOMCLOAK_CHANGE_REQ = CS_MAP + 0x0398;     // wID
     public const ushort MW_CREATESPOLECNIKMON_ACK = MW_BASE + 0x0190;
     public const ushort MW_CREATESPOLECNIKMON_REQ = MW_BASE + 0x0191;
     public const ushort MW_SPOLECNIKMONDEL_ACK = MW_BASE + 0x0192;

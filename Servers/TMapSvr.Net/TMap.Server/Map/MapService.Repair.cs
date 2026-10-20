@@ -11,7 +11,7 @@ namespace TMap.Server.Map;
 /// (<c>IK_NPCCALL</c>) is consumed when supplied.
 ///
 /// <para>The NPC's discount (<c>GetDiscountRate</c>, MapService.Fort.cs) and 20% more for a PC-bang player come off the cost.
-/// Deferred (documented): the secure-code guard (unported ⇒ treated unlocked); the per-item
+/// Deferred (documented): the per-item
 /// <c>MTYPE_REPCOST</c> cost magic; and the enchant-based weapon/shield power level (<c>GetPowerLevel</c>
 /// uses the item's attr grade — the C++ fallback). No DB save (the C++ repair path saves nothing).</para>
 /// </summary>
@@ -30,7 +30,7 @@ public sealed partial class MapService
         ushort npcId = r.ReadUInt16();
         byte npcInven = r.ReadByte();
         byte npcItem = r.ReadByte();
-        // (secure-code guard, NPC discount + PC-bang bonus deferred; the C++ has no deal/store guard here.)
+        // (the security code is checked on dispatch; the C++ has no deal/store guard here.)
 
         var toRepair = new List<(byte inven, Item item)>();
         uint cost = 0;

@@ -14,7 +14,7 @@ namespace TMap.Server.Map;
 /// unequip-into-occupied-slot case is normalized to the equip path exactly as the C++ does.</para>
 ///
 /// <para>Deferred (documented): the skill-requirement gate (<c>MI_NOSKILL</c> — skills not ported, treated
-/// as satisfied), warrior stance auto-buffs, the deal/store/secure-code guards, the special-bag
+/// as satisfied), warrior stance auto-buffs, the deal/store guards (the security code is MapService.SecureCode.cs'), the special-bag
 /// <c>MI_CANTDROP</c> rule, and all DB persistence (the C++ move path saves nothing; inventory is flushed by
 /// the deferred periodic/logout <c>DM_SAVEITEM</c>).</para>
 /// </summary>
@@ -410,7 +410,7 @@ public sealed partial class MapService
     /// <c>m_dwHP/m_dwMP += m_wUseValue</c> (or to max for the IK_MAXHP/IK_MAXMP full-restore kinds) clamped
     /// to <c>GetMaxHP/MP</c>, broadcast the new bar to the 3×3 view, consume one, and reply. Already-full →
     /// <c>IU_FULL</c> and no consume. Non-HP/MP kinds, the server-side cooldown, targeted/buff items, the
-    /// deal/store/riding/secure guards and the tournament map are deferred (documented — PORT_STATUS.md).
+    /// deal/store/riding guards and the tournament map are deferred (documented — PORT_STATUS.md; the security code is MapService.SecureCode.cs').
     /// </summary>
     private void OnCS_ITEMUSE_REQ(ClientSession s, PacketReader r)
     {

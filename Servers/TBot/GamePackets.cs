@@ -19,7 +19,8 @@ public static class GameMsg
 }
 
 /// <summary>The spawn-relevant fields parsed out of CS_CHARINFO_ACK.</summary>
-public sealed record CharSpawn(string Name, byte Level, ushort MapId, float X, float Y, float Z, ushort Dir);
+public sealed record CharSpawn(string Name, byte Level, ushort MapId, float X, float Y, float Z, ushort Dir,
+    byte SecureMade = 0, byte SecureUnlocked = 0, byte SecureOff = 0);
 
 public static class GamePackets
 {
@@ -109,7 +110,7 @@ public static class GamePackets
             ushort dir = BitConverter.ToUInt16(buf, o + 12);
             if (!float.IsFinite(y) || Math.Abs(y) > 100000f || dir > 3600) continue;
             ushort mapId = BitConverter.ToUInt16(buf, o - 2);
-            return new CharSpawn(name, level, mapId, x, y, z, dir);
+            return new CharSpawn(name, level, mapId, x, y, z, dir, buf[20], buf[21], buf[22]);   // the 3 secure bytes after dwID
         }
         throw new InvalidOperationException("could not locate position block in CS_CHARINFO_ACK");
     }

@@ -20,7 +20,7 @@ namespace TMap.Server.Map;
 /// sends them.</item>
 /// </list>
 /// <para>The guild skills (re-read on founding, joining, leaving, a duty and the guild window) are in MapService.GuildSkill.cs.
-/// An invite is refused by the invitee's protected list (MapService.Social.cs). <b>Not ported:</b> the security-code lock on leave / kick, the UDP guild log.</para>
+/// An invite is refused by the invitee's protected list (MapService.Social.cs). <b>Not ported:</b> the UDP guild log (the security-code lock on leave / kick is MapService.SecureCode.cs').</para>
 /// </summary>
 public sealed partial class MapService
 {

@@ -17,7 +17,7 @@ namespace TMap.Server.Map;
 /// </list>
 /// <para><b>Fixed C++ bugs:</b> the gamble rolled its options at level 0 (<c>IMT_GAMBLE</c> passed as the magic buff) — now from the
 /// item's gamble level, as meant; the magic shop charged for the count asked but gave one — it gives the count; an item lasting 0
-/// days was born expired — it now lasts. <b>Not ported:</b> the security-code lock and the tournament gate on buying.</para>
+/// days was born expired — it now lasts. <b>Not ported:</b> the tournament gate on buying (the security-code lock is MapService.SecureCode.cs').</para>
 /// </summary>
 public sealed partial class MapService
 {

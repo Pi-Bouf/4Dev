@@ -15,7 +15,7 @@ namespace TMap.Server.Map;
 /// <c>CanRunQuest</c>) — talk always returns questId 0, and a client-supplied nonzero <c>dwQuestID</c> resolves
 /// the item from shop stock and skips payment exactly as the C++ does when no quest chart matches (a latent
 /// free-buy that closes once quests gate the item list); <b>BoW-mode</b> pricing (a gold NPC is assumed); the price-up
-/// buff on sell (<c>SDT_STATUS_PRICEUP</c>); the secure-code, player-store, deal (trade) and tournament guards;
+/// buff on sell (<c>SDT_STATUS_PRICEUP</c>); the player-store, deal (trade) and tournament guards (the security code is MapService.SecureCode.cs');
 /// the item-count / quest / UDP logging. No DB save (the C++ buy/sell path saves nothing back).</para>
 /// </summary>
 public sealed partial class MapService
@@ -92,7 +92,7 @@ public sealed partial class MapService
         byte count = r.ReadByte();
         byte npcInven = r.ReadByte();
         byte npcItem = r.ReadByte();
-        // (secure-code / deal / tournament guards deferred.)
+        // (deal / tournament guards deferred; the security code is checked on dispatch.)
 
         var npc = _state.FindNpc(npcId);
         if (npc is null || count == 0) { SendCS_ITEMBUY_ACK(s, ch, ItemBuyResult.NotFound, itemId); return; }
@@ -161,7 +161,7 @@ public sealed partial class MapService
         byte count = r.ReadByte();
         byte npcInven = r.ReadByte();
         byte npcItem = r.ReadByte();
-        // (secure-code / player-store / deal / tournament guards deferred.)
+        // (player-store / deal / tournament guards deferred; the security code is checked on dispatch.)
 
         if (invenId == Proto.InvenEquip) return; // equipped gear can't be sold
 
