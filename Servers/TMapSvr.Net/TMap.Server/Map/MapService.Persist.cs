@@ -302,6 +302,7 @@ public sealed partial class MapService
         var charData = WithDuringItems(WithRecalls(BuildCharSave(ch), ch, NowMs), ch, UnixNow());
         if (ArenaOf(ch) is { } arena)                                                  // a fighter is saved at the exit (SSSender.cpp:823)
             charData = charData with { MapId = arena.Out.MapId, PosX = arena.Out.PosX, PosY = arena.Out.PosY, PosZ = arena.Out.PosZ };
+        charData = MeetingRoomSavePlace(ch, charData);                                 // … and a small meeting room's at the hall
         var quests = BuildQuestSaves(ch, NowMs);
         var inventory = _itemIdReady ? BuildInvenSaves(ch) : ((List<InvenSaveData>, List<ItemSaveData>)?)null;
         var hotkeys = BuildHotkeySaves(ch);
@@ -346,6 +347,7 @@ public sealed partial class MapService
             var charData = WithDuringItems(WithRecalls(BuildCharSave(ch), ch, NowMs), ch, UnixNow());
             if (ArenaOf(ch) is { } arena)                                                  // a fighter is saved at the exit (SSSender.cpp:823)
                 charData = charData with { MapId = arena.Out.MapId, PosX = arena.Out.PosX, PosY = arena.Out.PosY, PosZ = arena.Out.PosZ };
+            charData = MeetingRoomSavePlace(ch, charData);
             var quests = BuildQuestSaves(ch, NowMs);
             var inventory = _itemIdReady ? BuildInvenSaves(ch) : ((List<InvenSaveData>, List<ItemSaveData>)?)null;
             var hotkeys = BuildHotkeySaves(ch);

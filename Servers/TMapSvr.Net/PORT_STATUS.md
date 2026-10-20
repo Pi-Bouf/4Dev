@@ -1779,6 +1779,9 @@ The phase write-ups above stop at Phase 46; what followed is recorded in the com
   requests the C++ guards are refused (the client asks the code).
 - **S7e** — cloaks: the guild mark on a cloak, and the account's custom cloak looks (list, and put on the worn cloak for 4000
   medals).
+- **S7f** — meeting rooms: the five small conference rooms (maps 1101–1105, an entry ticket) taken by their chief through the
+  portal; the chief's invites through the world (busy players refuse); the room closed and everyone sent to the hall when the
+  chief leaves, logs out, is called to battle or after an hour; saved at the hall; peace zones; no member recall from a room.
 
 ## 🚧 Not yet ported — the roadmap
 
@@ -1787,7 +1790,6 @@ Found by diffing the C++ `ON_RECEIVE` table (621 handlers enabled outside the Bo
 
 | Batch | What | C++ handlers |
 |---|---|---|
-| S7f | **Meeting rooms** | `CS_/MW_/SM_MEETINGROOM` |
 | S7g | **Misc** — monster tempt/evolve, blood, magic mirror, reset host, other-self, SMS | `MW_MONTEMPT*`, `MW_GETBLOOD`, `MW_MAGICMIRROR`, `CS_RESETHOST`, `CS_OTHERSELF`, `CS_SMSSEND` |
 
 Not needed here:

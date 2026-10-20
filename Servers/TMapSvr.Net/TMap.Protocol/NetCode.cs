@@ -274,6 +274,10 @@ public static class Msg
     // The kingdom balance, batch S6b (CSProtocol.h / MWProtocol.h; MapService.CountryBalance.cs).
     public const ushort CS_WARCOUNTRYBALANCE_REQ = CS_MAP + 0x024C;
     public const ushort CS_WARCOUNTRYBALANCE_ACK = CS_MAP + 0x024D;  // dwCountD, dwCountC
+    public const ushort CS_MEETINGROOM_REQ = CS_MAP + 0x024E;        // bType (0 invite, 1 answer) · bValue · strName (MapService.MeetingRoom.cs)
+    public const ushort CS_MEETINGROOM_ACK = CS_MAP + 0x024F;        // bType · bResult (MEETING_RESULT) · strName
+    public const ushort MW_MEETINGROOM_REQ = MW_BASE + 0x0172;       // dwCharID · dwKey · bType · bResult · strName
+    public const ushort MW_MEETINGROOM_ACK = MW_BASE + 0x0173;       // dwCharID · dwKey · bType · bValue · strName
     public const ushort MW_WARCOUNTRYBALANCE_REQ = MW_BASE + 0x0170; // dwCharID, dwKey, dwCountD, dwCountC, bGap
     public const ushort MW_WARCOUNTRYBALANCE_ACK = MW_BASE + 0x0171;
     public const ushort MW_RECALCCOUNTRYBALANCE_ACK = MW_BASE + 0x021E; // bCountD, bCountC

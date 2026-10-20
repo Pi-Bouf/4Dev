@@ -90,6 +90,7 @@ public sealed partial class MapService
             SendMW_CLOSECHAR_ACK(session.CharId, session.Key);
 
         if (session.Char is { } entrant) TournamentExitMap(session, entrant);   // C++ ExitMAP first: the real character back (MapService.TournamentMatch.cs)
+        if (session.Char is { } chief) CheckMeetingRoom(session, chief, force: true);   // C++ SetEventCloseSession (MapService.MeetingRoom.cs)
         SaveCharData(session);   // flush the char record + dirty quests on logout (C++ SetEventCloseSession)
         if (session.Char is { } fighter) { ArenaLeave(session, fighter, teleport: false); ArenaDequeue(fighter.CharId); }   // C++ ExitMAP (MapService.Arena.cs)
         if (session.State == EnterState.InGame && session.Char is { } carrier) DropGodBall(carrier);   // C++ ExitMAP (MapService.Castle.cs)
@@ -306,6 +307,7 @@ public sealed partial class MapService
                 case Msg.CS_HEROSELECT_REQ: await OnCS_HEROSELECT_REQ(session, r); break;
                 case Msg.CS_WARLORDSAY_REQ: await OnCS_WARLORDSAY_REQ(session, r); break;
                 case Msg.CS_WARCOUNTRYBALANCE_REQ: OnCS_WARCOUNTRYBALANCE_REQ(session); break;              // MapService.CountryBalance.cs
+                case Msg.CS_MEETINGROOM_REQ: OnCS_MEETINGROOM_REQ(session, r); break;                       // MapService.MeetingRoom.cs
                 case Msg.CS_MONITEMLOTTERY_REQ: OnCS_MONITEMLOTTERY_REQ(session, r); break;                 // MapService.LootLottery.cs
                 case Msg.CS_RPSSTART_REQ: OnCS_RPSSTART_REQ(session, r); break;                             // MapService.Rps.cs
                 case Msg.CS_RPSGAME_REQ: OnCS_RPSGAME_REQ(session, r); break;
@@ -503,6 +505,7 @@ public sealed partial class MapService
                 case Msg.MW_EVENTMSG_REQ: OnMW_EVENTMSG_REQ(r); break;
                 case Msg.MW_EVENTQUARTER_REQ: OnMW_EVENTQUARTER_REQ(r); break;
                 case Msg.MW_RPSGAME_REQ: OnMW_RPSGAME_REQ(r); break;                                        // MapService.Rps.cs
+                case Msg.MW_MEETINGROOM_REQ: OnMW_MEETINGROOM_REQ(r); break;                                // MapService.MeetingRoom.cs
                 case Msg.MW_RPSGAMECHANGE_REQ: OnMW_RPSGAMECHANGE_REQ(r); break;
                 case Msg.MW_EVENTMSGLOTTERY_REQ: OnMW_EVENTMSGLOTTERY_REQ(r); break;                        // MapService.SoulLottery.cs
                 case Msg.MW_SOULMATE_REQ: OnMW_SOULMATE_REQ(r); break;                                    // MapService.Soulmate.cs
@@ -638,6 +641,7 @@ public sealed partial class MapService
         ArenaTick();                           // the arenas' ready and battle clocks (MapService.Arena.cs)
         TournamentTick();                      // the tournament's countdowns and drawn matches (MapService.TournamentMatch.cs)
         HelpMessageTick();                     // the event help message on and off (MapService.Gm.cs)
+        MeetingRoomTick();                     // a meeting room taken for an hour is closed (MapService.MeetingRoom.cs)
         RunDuels();                            // duel standby → start → timeout → clear (the SM_DUEL* timer)
         // Still deferred here: war timers — see PORT_STATUS.md.
     }

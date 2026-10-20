@@ -16,8 +16,8 @@ namespace TMap.Server.Map;
 /// now also carries out — the meeting-room move needed it too).</item>
 /// </list>
 /// <para><b>Fixed C++ bug:</b> the new commander's enemy-list request (<c>CS_REPORTENEMYLIST_ACK</c>) went out empty (<c>&gt;&gt;</c>
-/// for <c>&lt;&lt;</c>). <b>Not ported:</b> the store, tournament, lounge, meeting-room and arena gates on recall (none of them exist
-/// on this map).</para>
+/// for <c>&lt;&lt;</c>). <b>Not ported:</b> the store gate on recall (the tournament, lounge, small meeting room and arena
+/// refuse it).</para>
 /// </summary>
 public sealed partial class MapService
 {
@@ -94,7 +94,7 @@ public sealed partial class MapService
         string name = r.ReadString();
         if (!s.IsMain || s.Char is not { } ch || IsTutorial(ch)) return;
         void Fail(byte result, byte type = TpNoneDef) => SendCS_PARTYMEMBERRECALL_ACK(s, result, type, name);
-        if (ch.ArenaId != 0 || IsTournamentMap(ch.MapId) || ch.MapId == TournamentLoungeMap) { Fail(IuTargetBusy); return; }   // not from an arena or the tournament
+        if (ch.ArenaId != 0 || IsTournamentMap(ch.MapId) || ch.MapId == TournamentLoungeMap || IsMeetingRoom(ch.MapId, small: true)) { Fail(IuTargetBusy); return; }   // not from an arena, the tournament or a meeting room
         if (ch.Riding != 0) { Fail(IuRiding); return; }
         if (s.Deal.Status >= DealStart) { Fail(IuDealing); return; }
         if (ch.FindInven(inven)?.FindItem(slot) is not { Count: > 0 } item || item.Template?.Type != ItUse) { Fail(IuNotFound); return; }

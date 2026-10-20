@@ -15,7 +15,7 @@ namespace TMap.Server.Map;
 /// is saved, its loot lock, summons and party are dropped, and it is teleported — to BoW spawn 20000 + team, or to the BR server.</item>
 /// </list>
 /// <para>What only the battle servers do (cash respawn, BP exchange, the BoW ranking, leaving the battlefield) does nothing here, as in
-/// the C++. A tournament character can't queue. The meeting room the C++ checks on the call is not ported (no meeting rooms).</para>
+/// the C++. A tournament character can't queue. A chief called away closes its meeting room (MapService.MeetingRoom.cs).</para>
 /// </summary>
 public sealed partial class MapService
 {
@@ -144,6 +144,7 @@ public sealed partial class MapService
         if (FindPlayer(charId, key) is not { Char: { } ch } s || IsTournamentChar(ch)) return;
 
         StoreClose(s);
+        CheckMeetingRoom(s, ch, force: true);                                                    // MapService.MeetingRoom.cs
         if (s.IsMain) SaveCharData(s);
         ReleaseLootLock(ch);
         ClearRecalls(s, ch);
