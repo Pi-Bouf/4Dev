@@ -21,7 +21,8 @@ namespace TMap.Server.Map;
 /// <para><b>C++ bugs fixed:</b> closing the room by force (logging out, the call to battle) moved everyone on the chief's map out,
 /// even when the chief was not in the room any more — only a small room is emptied now; the chief leaving through a teleport was
 /// itself teleported out again in the middle of its own teleport — it is left alone; the hour's check closed one room per tick at
-/// most — every room past its hour closes.</para>
+/// most — every room past its hour closes; the world moved any player answering "yes" into a taken room, invited or not (it now
+/// keeps the pending invites, WorldService.Minigame.cs).</para>
 /// </summary>
 public sealed partial class MapService
 {

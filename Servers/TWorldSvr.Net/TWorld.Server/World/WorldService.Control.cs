@@ -134,6 +134,15 @@ public sealed partial class WorldService
         if (gmId != 0 && gmKey != 0) session.Send(Req(name, target.ChatBanTime, 0, gmId, gmKey));
     }
 
+    /// <summary>C++ <c>CheckChatBan(pChar, FALSE)</c> (TWorldSvr.cpp:5554), on entering: a ban still running is put back on the
+    /// char (the map gets it with <c>MW_ENTERCHAR_REQ</c>); an ended one is forgotten.</summary>
+    private void CheckChatBan(Character ch)
+    {
+        if (string.IsNullOrEmpty(ch.Name) || !_state.ChatBans.TryGetValue(ch.Name, out long until)) return;
+        if (until > DateTimeOffset.UtcNow.ToUnixTimeSeconds()) ch.ChatBanTime = until;
+        else _state.ChatBans.Remove(ch.Name);
+    }
+
     /// <summary>Send a system message to a named char (relayed to the char's map). C++ OnCT_CHARMSG_ACK.</summary>
     private void OnCT_CHARMSG_ACK(PacketReader r)
     {
@@ -195,7 +204,7 @@ public sealed partial class WorldService
     {
         byte type = r.ReadByte();
         var w = new PacketWriter(Msg.MW_CASHSHOPSTOP_REQ);
-        w.WriteByte(type); w.WriteByte(0 /* bSendPlayer default */);
+        w.WriteByte(type); w.WriteByte(1);   // bSendPlayer: the C++ default (TServer.h:1079) — open shop windows are closed
         BroadcastServers(w.ToArray());
     }
 

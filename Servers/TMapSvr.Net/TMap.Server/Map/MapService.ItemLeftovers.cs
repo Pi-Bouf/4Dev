@@ -81,7 +81,7 @@ public sealed partial class MapService
         if (s.State != EnterState.InGame || s.Char is not { } ch) return;
         void Fail(SkillUseResult why) => SendSkillUseFail(s, why, attackId, attackType, skillId, actionId, actId, aniId);
 
-        if (!s.IsMain || attackId != ch.CharId) return;                                         // the sender's own (C++: any player)
+        if (!s.IsMain || attackType == Monster.OtMon || attackId != ch.CharId) return;         // the sender's own (C++: any player); the C++ body skips OT_MON
         if (ch.Riding != 0) { Fail(SkillUseResult.ActionLock); return; }
         if (!_templates.Skills.TryGetValue(skillId, out var skill)) { Fail(SkillUseResult.NotFound); return; }
         if (skill.MapId != 0xFFFF && skill.MapId != ch.MapId) { Fail(SkillUseResult.WrongRegion); return; }

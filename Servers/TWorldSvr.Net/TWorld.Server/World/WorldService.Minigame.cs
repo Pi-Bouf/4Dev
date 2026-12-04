@@ -97,8 +97,11 @@ public sealed partial class WorldService
         session.Send(w.ToArray());
     }
 
-    /// <summary>Private meeting-room invite (type 0) and accept (type != 0). On accept the inviter is teleported
-    /// to the accepter's room via CT_USERMOVE. C++ OnMW_MEETINGROOM_ACK.</summary>
+    /// <summary>Meeting-room invites waiting for an answer: the invited char → its chief.</summary>
+    private readonly Dictionary<uint, uint> _meetingInvites = new();
+
+    /// <summary>Private meeting-room invite (type 0) and answer (type != 0). An accepted invite moves the invited player into the
+    /// chief's room via CT_USERMOVE; an answer to no invite is refused. C++ OnMW_MEETINGROOM_ACK.</summary>
     private void OnMW_MEETINGROOM_ACK(ServerSession session, PacketReader r)
     {
         uint charId = r.ReadUInt32();
@@ -143,26 +146,40 @@ public sealed partial class WorldService
                 session.Send(BuildMeetingRoom(charId, key, type, (byte)MeetingResult.Busy, name));
                 return;
             }
+            _meetingInvites[target.CharId] = ch.CharId;                                            // the invite is remembered
             targetMap.Send(BuildMeetingRoom(target.CharId, target.Key, type, (byte)MeetingResult.Success, ch.Name));
+        }
+        else if (!_meetingInvites.TryGetValue(ch.CharId, out uint inviter) || inviter != target.CharId)
+        {
+            // An answer to no invite of this chief (a C++ bug: any player could move itself into any taken room).
+            session.Send(BuildMeetingRoom(charId, key, type, (byte)MeetingResult.NoTarget, name));
         }
         else   // accept / decline
         {
-            if (value != (byte)MeetingResult.Success)
-            {
-                targetMap.Send(BuildMeetingRoom(target.CharId, target.Key, type, value, ch.Name));
-                return;
-            }
-            if (!IsMeetingRoom(target.MapId, small: true))
-            {
-                session.Send(BuildMeetingRoom(charId, key, type, (byte)MeetingResult.NoTarget, name));
-                return;
-            }
-            // Teleport the inviter into the accepter's room (CT_USERMOVE; wPartyID defaults to 0).
-            var w = new PacketWriter(Msg.CT_USERMOVE_ACK);
-            w.WriteUInt32(ch.CharId); w.WriteUInt32(ch.Key); w.WriteByte(target.Channel); w.WriteUInt16(target.MapId);
-            w.WriteFloat(target.PosX); w.WriteFloat(target.PosY); w.WriteFloat(target.PosZ); w.WriteUInt16(0);
-            session.Send(w.ToArray());
+            _meetingInvites.Remove(ch.CharId);
+            MeetingAnswer(session, ch, target, targetMap, charId, key, type, value, name);
         }
+    }
+
+    /// <summary>The invited player's answer: a refusal goes back to the chief; an acceptance moves it into the chief's room.</summary>
+    private void MeetingAnswer(ServerSession session, Character ch, Character target, ServerSession targetMap, uint charId, uint key,
+        byte type, byte value, string name)
+    {
+        if (value != (byte)MeetingResult.Success)
+        {
+            targetMap.Send(BuildMeetingRoom(target.CharId, target.Key, type, value, ch.Name));
+            return;
+        }
+        if (!IsMeetingRoom(target.MapId, small: true))
+        {
+            session.Send(BuildMeetingRoom(charId, key, type, (byte)MeetingResult.NoTarget, name));
+            return;
+        }
+        // The invited player moves into the chief's room (CT_USERMOVE; wPartyID defaults to 0).
+        var w = new PacketWriter(Msg.CT_USERMOVE_ACK);
+        w.WriteUInt32(ch.CharId); w.WriteUInt32(ch.Key); w.WriteByte(target.Channel); w.WriteUInt16(target.MapId);
+        w.WriteFloat(target.PosX); w.WriteFloat(target.PosY); w.WriteFloat(target.PosZ); w.WriteUInt16(0);
+        session.Send(w.ToArray());
     }
 
     private static byte[] BuildMeetingRoom(uint charId, uint key, byte type, byte result, string name)

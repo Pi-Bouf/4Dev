@@ -82,6 +82,11 @@ public class SecureCodeTests
         await Client(x.Sa, x.H, new PacketWriter(Msg.CS_ITEMSELL_REQ).WriteUInt32(0).WriteByte(Bag).WriteByte(0).WriteByte(1));
         Assert.True(x.Ca.Has(Msg.CS_SC_UNLOCK_ACK));
 
+        x.Ca.Clear();
+        await Client(x.Sa, x.H, new PacketWriter(Msg.CS_CASHITEMPUTIN_REQ).WriteByte(Bag).WriteByte(0));
+        Assert.True(x.Ca.Has(Msg.CS_SC_UNLOCK_ACK));
+        Assert.Equal(8, new PacketReader(x.Ca.Last(Msg.CS_CASHITEMPUTIN_ACK)!).ReadByte());      // CASHSHOP_INTERNAL, as the C++ answers
+
         // No code (Bob): nothing held back.
         await Client(x.Sb, x.H, new PacketWriter(Msg.CS_ITEMSELL_REQ).WriteUInt32(0).WriteByte(Bag).WriteByte(0).WriteByte(1));
         Assert.False(x.Cb.Has(Msg.CS_SC_UNLOCK_ACK));

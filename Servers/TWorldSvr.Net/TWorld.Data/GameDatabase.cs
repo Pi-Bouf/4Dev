@@ -518,6 +518,32 @@ public sealed class GameDatabase
         }, ct);
     }
 
+    /// <summary>TGetReservedPost (C++ CSPGetReservedPost): sends the next reserved mail (<c>TRESERVEDPOST</c>, <c>bSend = 0</c>) with its
+    /// item — the proc saves the letter and the item and marks the row sent. 0 sent (the post, the sender and receiver names and the
+    /// title come back), 1 none left, 2 the receiver is gone (marked, nothing sent).</summary>
+    public async Task<(int Ret, uint PostId, string Sender, string Recver, string Title)> GetReservedPostAsync(CancellationToken ct = default)
+    {
+        await using var c = await OpenAsync(ct);
+        var ret = SqlProc.Ret();
+        SqlParameter O(string n, SqlDbType t, int size = 0) => SqlProc.Out(n, t, size);
+        var args = new List<SqlParameter>
+        {
+            O("@dwPostID", SqlDbType.Int), O("@dwSenderID", SqlDbType.Int), O("@dwRecverID", SqlDbType.Int),
+            O("@szSender", SqlDbType.VarChar, 50), O("@szRecver", SqlDbType.VarChar, 50), O("@szTitle", SqlDbType.VarChar, 256),
+            O("@szMessage", SqlDbType.VarChar, 2048), O("@dlID", SqlDbType.BigInt), O("@bItemID", SqlDbType.TinyInt),
+            O("@wItemID", SqlDbType.SmallInt), O("@bLevel", SqlDbType.TinyInt), O("@bCount", SqlDbType.TinyInt),
+            O("@bGLevel", SqlDbType.TinyInt), O("@dwDuraMax", SqlDbType.Int), O("@dwDuraCUr", SqlDbType.Int),
+            O("@bRefineCur", SqlDbType.TinyInt), O("@dEndTime", SqlDbType.SmallDateTime), O("@bGradeEffect", SqlDbType.TinyInt),
+        };
+        for (int i = 1; i <= 6; i++) args.Add(O($"@bMagic{i}", SqlDbType.TinyInt));
+        for (int i = 1; i <= 6; i++) args.Add(O($"@wValue{i}", SqlDbType.SmallInt));
+        for (int i = 1; i <= 6; i++) args.Add(O($"@dwTime{i}", SqlDbType.Int));
+        args.Add(O("@bGem", SqlDbType.TinyInt));
+        args.Add(O("@wMoggItemID", SqlDbType.SmallInt));
+        await SqlProc.ExecAsync(c, "TGetReservedPost", ret, args, ct);
+        return (ret.AsInt(), args[0].AsUInt(), args[3].AsString(), args[4].AsString(), args[5].AsString());
+    }
+
     /// <summary>TItemStateChange — set an item's init-state; returns the proc's int result (0 = success).</summary>
     public async Task<int> ItemStateChangeAsync(ushort itemId, byte initState, CancellationToken ct = default)
     {

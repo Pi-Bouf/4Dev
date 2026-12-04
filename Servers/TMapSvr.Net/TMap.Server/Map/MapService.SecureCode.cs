@@ -61,6 +61,7 @@ public sealed partial class MapService
         if (!SecureLocked.Contains(id) || s.Char is not { Secure: { Disabled: false } } ch || ch.SecureUnlocked) return false;
         SendCS_SC_UNLOCK_ACK(s, ch, TscNone);
         if (id == Msg.CS_MOVEITEM_REQ) SendCS_MOVEITEM_ACK(s, MoveItemResult.SamePos);
+        if (id == Msg.CS_CASHITEMPUTIN_REQ) s.Send(new PacketWriter(Msg.CS_CASHITEMPUTIN_ACK, capacity: 5).WriteByte(CashShopInternal).WriteUInt32(0));   // CSHandler.cpp:14566
         return true;
     }
 

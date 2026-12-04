@@ -213,7 +213,7 @@ public sealed partial class MapService
     {
         int? ret = await CashCall(db => db.GainCashBonusAsync(ch.CharId, InvalidSlot, InvalidSlot, t.UseValue), (int?)0);
         if (ret is not 0)
-            await MailOperatorItem(ch.CharId, ch.Name, NetString(SvrMsg(MsgItemErrorTitle)), NetString(SvrMsg(MsgItemErrorMessage)), t, 1);
+            await MailOperatorItem(ch.CharId, ch.Name, SvrMsg(MsgItemErrorTitle), NetString(SvrMsg(MsgItemErrorMessage)), t, 1);   // MailOperator wraps the title
     }
 
     /// <summary>C++ <c>SendDM_POSTRECV_REQ(…, MSG_ITEMERROR_TITLE, MSG_ITEMERROR_MESSAGE, POST_PACKATE, …, pItem)</c>: an item that found

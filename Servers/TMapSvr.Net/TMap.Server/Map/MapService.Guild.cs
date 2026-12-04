@@ -180,6 +180,7 @@ public sealed partial class MapService
             {
                 if (it.Ext[Item.IevGuild] == 0) continue;
                 it.Ext[Item.IevGuild] = 0;
+                EnqueueItemSave(s, inv.InvenId, it);                                                 // saved with the item (MapService.Cloak.cs)
                 var msg = new PacketWriter(Msg.CS_RESETCLOAK_ACK, capacity: 6).WriteUInt32(ch.CharId).WriteByte(inv.InvenId).WriteByte(it.ItemSlot).ToArray();
                 s.Send(msg);
                 if (inv.InvenId == Proto.InvenEquip && s.IsMain)

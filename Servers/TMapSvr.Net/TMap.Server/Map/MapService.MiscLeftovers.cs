@@ -9,7 +9,8 @@ namespace TMap.Server.Map;
 /// <list type="bullet">
 /// <item><b>Blood</b> (<c>MW_GETBLOOD_REQ</c>): the HP or MP a drain skill took (<c>MTYPE_HI</c> / <c>MTYPE_MI</c>) comes back
 /// through the world to the attacker — the player, its summon, placed object or companion — up to its maximum, shown around.
-/// The map sent the drain since the combat port, but nothing gave it back: draining did nothing.</item>
+/// The map sent the drain since the combat port, but nothing gave it back: draining did nothing. A monster's drain skill now sends
+/// it too (MonsterHitsPlayer), as the C++ PerformSkill does for any attacker.</item>
 /// <item><b>The magic mirror</b> (<c>SDT_STATUS_MAGICMIRROR</c>, "Wind Blessing" 311): a hostile physical skill that misses a
 /// player under the mirror turns on its attacker — a player or a monster — as a normal hit from the mirror's holder.</item>
 /// <item><b>The other self</b> (<c>CS_OTHERSELF_REQ</c>): the client asks how to draw another player's doppelganger — the host's
@@ -142,7 +143,7 @@ public sealed partial class MapService
 
         ushort itemId = item.TemplateId;
         UseItemStack(s, invenId, bag, item, 1);
-        int? ret = SmsStore is { } db ? await db.SaveSmsAsync(_opt.GroupId, type, ch.CharId, ch.GuildId, target, message) : 0;
+        int? ret = SmsStore is { } db ? await db.SaveSmsAsync(_opt.GroupId, type, ch.CharId, ch.GuildId, target, message) : null;
         if (s.Char != ch) return;
         byte result = ret is { } v ? (byte)v : SmsInternal;
         if (result != 0 && _templates.Item(itemId) is { } back)                               // DM_SMSSEND_ACK: the item back

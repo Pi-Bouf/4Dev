@@ -144,7 +144,7 @@ public sealed partial class MapService
                 case CgtMagicItem:
                     if (!_templates.QuestItems.TryGetValue(value, out var q) || ItemFromRow(q.Item) is not { } magic) { ret = CmGiftId; break; }
                     magic.Count = count;
-                    if (q.UseTime != 0) SetEndTime(magic, q.UseTime * 86400L);
+                    if (q.UseTime != 0) { magic.EndTime = UnixNow() + q.UseTime * 86400L; LinkItemAttrAt(magic, 0); }   // now + days, exactly (SSHandler.cpp:18989)
                     item = magic;
                     postType = PostPackage;
                     break;

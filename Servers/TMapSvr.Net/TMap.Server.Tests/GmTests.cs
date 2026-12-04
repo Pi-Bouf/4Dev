@@ -72,6 +72,16 @@ public class GmTests
     }
 
     [Fact]
+    public async Task ABan_FindsItsPlayer_WhateverTheCase()
+    {
+        var x = await Open();
+        long until = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300;
+        await x.H.Service.DispatchWorldAsync(new PacketWriter(Msg.MW_CHATBAN_REQ).WriteString("bob").WriteInt64(until).WriteByte(0)
+            .WriteUInt32(0).WriteUInt32(0).ToArray());
+        Assert.Equal(until, x.B.ChatBanTime);                                                   // the C++ upper-cases names
+    }
+
+    [Fact]
     public async Task TheMoveCommands_AreForOperators()
     {
         var x = await Open();

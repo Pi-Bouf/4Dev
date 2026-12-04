@@ -104,7 +104,7 @@ public sealed partial class MapService
     private ClientSession? FindByName(string name)
     {
         foreach (var s in _state.AllInGame())
-            if (string.Equals(s.Char!.Name, name, StringComparison.Ordinal))
+            if (string.Equals(s.Char!.Name, name, StringComparison.OrdinalIgnoreCase))   // the C++ upper-cases both sides (m_mapPLAYERNAME)
                 return s;
         return null;
     }

@@ -185,6 +185,10 @@ public sealed partial class WorldService
             w.WriteByte(ev.Id); w.WriteUInt16(ev.Value); ev.WriteTo(w);
             session.Send(w.ToArray());
         }
+
+        // … and the cash-shop sales running (SSHandler.cpp:666).
+        foreach (var (index, sale) in _state.CashItemSales)
+            session.Send(BuildCashItemSaleReq(index, sale.Value, sale.Items));
     }
 
     private void OnMW_ADDCHAR_ACK(ServerSession session, PacketReader r)
@@ -277,6 +281,7 @@ public sealed partial class WorldService
         }
 
         if (!string.IsNullOrEmpty(name)) _state.CharactersByName[name] = ch;
+        CheckChatBan(ch);
 
         byte duty = 0, peer = 0, camp = 0; ushort castle = 0;
         var guild = _state.FindGuildByChar(charId);

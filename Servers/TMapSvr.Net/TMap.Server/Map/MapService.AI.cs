@@ -174,6 +174,8 @@ public sealed partial class MapService
         uint dmg = (uint)Math.Min((int)baseDmg, (int)target.Hp); // clamp to remaining HP
         if (hitType != HtMiss) target.Hp -= dmg;
         if (dmg != 0 && target.Hp != 0 && _state.FindByChar(target.CharId) is { } hurt) CheckSoulHp(hurt, target);   // C++ OnDamage
+        if (hitType != HtMiss && turned is not null)                                            // a drain skill heals the monster (PerformSkill)
+            SendLifeDrain(turned, skillLevel, mon.Id, Monster.OtMon, hostId, new DamageResult((int)dmg, 0, new()));
         // C++ Defend: the monster's hostile skill, hit or miss, ends the player's buffs that stop on being hit.
         if (_templates.Skills.TryGetValue(skillId, out var hostile) && hostile.IsNegative && _state.FindByChar(target.CharId) is { } hit)
             EraseBuffByDefend(target.MaintainSkills, hostile, i => EraseMaintainPlayer(hit, target, i));

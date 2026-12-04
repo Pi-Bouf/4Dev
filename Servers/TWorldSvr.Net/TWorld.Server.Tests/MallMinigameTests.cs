@@ -264,6 +264,14 @@ public class MallMinigameTests
         owner.MapId = (ushort)(Proto.MeetingMapId + 1); owner.Channel = 2;
         owner.PosX = 10; owner.PosY = 20; owner.PosZ = 30;
         var joiner = host.State.Characters[93]; joiner.Name = "Joiner"; host.State.CharactersByName["Joiner"] = joiner;
+        joiner.MapId = 0; joiner.PosX = 3200; joiner.PosZ = 500;                              // in the conference hall
+
+        // The owner invites the joiner (the world remembers the invite and asks the joiner's map).
+        var inv = new PacketWriter(Msg.MW_MEETINGROOM_ACK);
+        inv.WriteUInt32(92); inv.WriteUInt32(0x92); inv.WriteByte(0); inv.WriteByte(0); inv.WriteString("Joiner");
+        client.Send(inv);
+        var asked = client.Receive(TimeSpan.FromSeconds(5));
+        Assert.Equal(Msg.MW_MEETINGROOM_REQ, asked.Id);
 
         // The joiner (93) confirms; pChar=joiner is teleported to pTarget=Owner's room.
         var m = new PacketWriter(Msg.MW_MEETINGROOM_ACK);
@@ -280,6 +288,28 @@ public class MallMinigameTests
         Assert.Equal(20f, move.ReadFloat());
         Assert.Equal(30f, move.ReadFloat());
         Assert.Equal((ushort)0, move.ReadUInt16());       // wPartyID default
+    }
+
+    [Fact]
+    public async Task MeetingRoom_AcceptWithoutInvite_IsRefused()
+    {
+        await using var host = new WorldTestHost();
+        using var client = await host.ConnectAsync();
+        Connect(client);
+        EnterChar(client, 92, 0x92);
+        EnterChar(client, 93, 0x93);
+        var owner = host.State.Characters[92]; owner.Name = "Owner"; host.State.CharactersByName["Owner"] = owner;
+        owner.MapId = (ushort)(Proto.MeetingMapId + 1);
+        var joiner = host.State.Characters[93]; joiner.Name = "Joiner"; host.State.CharactersByName["Joiner"] = joiner;
+
+        var m = new PacketWriter(Msg.MW_MEETINGROOM_ACK);
+        m.WriteUInt32(93); m.WriteUInt32(0x93); m.WriteByte(1); m.WriteByte((byte)MeetingResult.Success); m.WriteString("Owner");
+        client.Send(m);
+
+        var answer = client.Receive(TimeSpan.FromSeconds(5));
+        Assert.Equal(Msg.MW_MEETINGROOM_REQ, answer.Id);                                       // not CT_USERMOVE_ACK
+        answer.ReadUInt32(); answer.ReadUInt32(); answer.ReadByte();
+        Assert.Equal((byte)MeetingResult.NoTarget, answer.ReadByte());
     }
 
     [Fact]

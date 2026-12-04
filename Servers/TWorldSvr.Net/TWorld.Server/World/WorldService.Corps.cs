@@ -413,7 +413,7 @@ public sealed partial class WorldService
             answering.PendingRecall = null;
         }
         if (CharByName(user) is not { } u || MapOf(u) is null) return;
-        if (u.MapId != mapId) result = IuTargetBusy;
+        if (u.MapId != mapId || IsMeetingRoom(u.MapId, small: true)) result = IuTargetBusy;   // not into a meeting room (SSHandler.cpp:8835)
         SendToChar(u, BuildRecall(u, result, target, type, inven, item, channel, mapId, x, y, z));
     }
 

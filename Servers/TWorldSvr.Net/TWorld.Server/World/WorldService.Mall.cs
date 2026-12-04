@@ -114,6 +114,20 @@ public sealed partial class WorldService
             // C++ OnMW_CASHITEMSALE_ACK: once every map confirmed, persist each item's sale value (CSPCashItemSale).
             foreach (var it in ev.Items)
                 _ = PersistGame(() => _gameDb!.CashItemSaleAsync(it.Id, it.SaleValue), "TCashItemSale");
+
+            // C++ OnDM_CASHITEMSALE_ACK (SSHandler.cpp:10636): an ended sale (value 0) is forgotten, every map's shop opens again
+            // (each closed it on the sale) without kicking anyone, and the control server is told an ended sale is done. The
+            // port does this at once rather than after the database answers.
+            if (ev.Value == 0) _state.CashItemSales.Remove(index);
+            var open = new PacketWriter(Msg.MW_CASHSHOPSTOP_REQ);
+            open.WriteByte(0); open.WriteByte(0);
+            BroadcastServers(open.ToArray());
+            if (ev.Value == 0 && _state.ControlServer is { } ctrl)
+            {
+                var done = new PacketWriter(Msg.CT_CASHITEMSALE_ACK);
+                done.WriteUInt32(index); done.WriteUInt16(0);
+                ctrl.Send(done.ToArray());
+            }
         }
     }
 
