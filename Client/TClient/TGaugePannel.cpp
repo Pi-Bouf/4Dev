@@ -1095,11 +1095,11 @@ ITDetailInfoPtr CTGaugePannel::GetTInfoKey( const CPoint& point )
 
 		BYTE m_bPercent = CTClientGame::GetInstance()->m_vTGAUGE[TGAUGE_VITAL]->GetCurValue();
 		CString strAfter;
-		strAfter.Format("Side Effects of Resurrection : %d %%", m_bPercent);
+		strAfter.Format(CTChart::Localize("Side Effects of Resurrection : %d %%"), m_bPercent);
 		CString strAfter2;
 
 		BYTE m_bSideEffects = (BYTE) FLOAT(m_bPercent/3.33f);
-		strAfter2.Format("Attribute penalty : %d %%", m_bSideEffects);
+		strAfter2.Format(CTChart::Localize("Attribute penalty : %d %%"), m_bSideEffects);
 
 		pInfo = CTDetailInfoManager::NewAfterMathToolTip( "Side Effects of Resurrection", strAfter, strAfter2, rt );
 
@@ -1118,7 +1118,7 @@ ITDetailInfoPtr CTGaugePannel::GetTInfoKey( const CPoint& point )
 		m_pClockCmpnt->GetComponentRect( &rt);
 		m_pClockCmpnt->ComponentToScreen( &rt);
 
-		CString strLocalTime = "[Current time] " + GetLocalTimeString();
+		CString strLocalTime = CTChart::Localize("[Current time] ") + GetLocalTimeString();
 		CString strEmpty = "";
 
 		pInfo = CTDetailInfoManager::NewDefTooltipInst(
@@ -2102,7 +2102,7 @@ void CTGaugePannel::UpdateQuestINFO( CTClientQuest *pTQUEST)
 
 		for(; i<nCount; i++)
 		{
-			DWORD dwQuestID = m_pQList->GetItemData( i, TQLIST_COL_OBJ_STATUS);
+			DWORD dwQuestID = static_cast<DWORD>(m_pQList->GetItemData( i, TQLIST_COL_OBJ_STATUS));
 
 			if( dwQuestID == pTQUEST->m_pTQUEST->m_dwID )
 				break;
@@ -2184,7 +2184,7 @@ void CTGaugePannel::UpdateQuestINFO( CTClientQuest *pTQUEST)
 
 		for( int i=nCount - 1; i>=0; i--)
 		{
-			DWORD dwQuestID = m_pQList->GetItemData( i, 1);
+			DWORD dwQuestID = static_cast<DWORD>(m_pQList->GetItemData( i, 1));
 
 			if( dwQuestID == pTQUEST->m_pTQUEST->m_dwID )
 				m_pQList->DelItem(i);
@@ -2207,7 +2207,7 @@ void CTGaugePannel::UpdateAllQuestINFO( CTClientChar *pTCHAR)
 
 	for( int i=nCount - 1; i>=0; i--)
 	{
-		CTClientQuest *pTQUEST = pTCHAR->FindTQuest(m_pQList->GetItemData( i, TQLIST_COL_OBJ_STATUS));
+		CTClientQuest *pTQUEST = pTCHAR->FindTQuest(static_cast<DWORD>(m_pQList->GetItemData( i, TQLIST_COL_OBJ_STATUS)));
 
 		if( !pTQUEST || !pTQUEST->m_bCheckShowRight )
 			m_pQList->DelItem(i);
@@ -2632,7 +2632,7 @@ void CTGaugePannel::CalcHotkeyTick()
 					DWORD dwTick = pTITEM ? CTClientItem::GetTick(pTITEM->m_wDelayGroupID) : 0;
 
 					if(pTITEM->m_wUseBP)
-						m_pBONUSPRICE[i][j]->m_strText.Format("%dBP", pTITEM->m_wUseBP);
+						m_pBONUSPRICE[i][j]->m_strText.Format(CTChart::Localize("%dBP"), pTITEM->m_wUseBP);
 
 					if(dwTick)
 					{
@@ -3086,7 +3086,7 @@ void CTGaugePannel::PushIcon( CPoint point)
 					else
 						m_bShowPath = TRUE;
 
-					m_dwCurQuestID = pItem->m_param;
+					m_dwCurQuestID = static_cast<DWORD>(pItem->m_param);
 				}
 
 				break;
@@ -3663,9 +3663,9 @@ CString CTGaugePannel::GetLocalTimeString()
 		strLocalTime.Format("0%d:0%d", dwHour, dwMinute);
 
 	if(dwHour < 12)
-		strLocalTime.Format("AM %s", (LPCTSTR)strLocalTime);
+		strLocalTime.Format(CTChart::Localize("AM %s"), (LPCTSTR)strLocalTime);
 	else
-		strLocalTime.Format("PM %s", (LPCTSTR)strLocalTime);
+		strLocalTime.Format(CTChart::Localize("PM %s"), (LPCTSTR)strLocalTime);
 
 	return strLocalTime;
 

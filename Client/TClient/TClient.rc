@@ -7,7 +7,7 @@
 //
 // Generated from the TEXTINCLUDE 2 resource.
 //
-#include "afxres.h"
+#include "res/TClientResources.h"
 
 /////////////////////////////////////////////////////////////////////////////
 #undef APSTUDIO_READONLY_SYMBOLS
@@ -34,7 +34,7 @@ END
 
 2 TEXTINCLUDE 
 BEGIN
-    "#include ""afxres.h""\r\n"
+    "#include ""res/TClientResources.h""\r\n"
     "\0"
 END
 
@@ -51,7 +51,9 @@ BEGIN
     "#pragma code_page(65001)\r\n"
     "#endif //_WIN32\r\n"
     "#include ""res\\TClient.rc2""  // non-Microsoft Visual C++ edited resources\r\n"
+    "#ifndef TCLIENT_NO_MFC\r\n"
     "#include ""l.kor\\afxres.rc""          // Standard components\r\n"
+    "#endif\r\n"
     "#endif\r\n"
     "\0"
 END
@@ -218,38 +220,6 @@ IDC_SWORD               CURSOR                  "res\\Sword.cur"
 IDC_TALK                CURSOR                  "res\\Talk.cur"
 IDC_ROUTING             CURSOR                  "res\\ROUTING.CUR"
 
-/////////////////////////////////////////////////////////////////////////////
-//
-// SHADER
-//
-
-IDR_PS_STAGE1           SHADER                  "res\\PS_STAGE1.psh"
-IDR_VS_WMESH            SHADER                  "res\\VS_WMESH.vsh"
-IDR_VS_MESH             SHADER                  "res\\VS_MESH.vsh"
-IDR_VS_LVERTEX          SHADER                  "res\\VS_LVERTEX.vsh"
-IDR_PS_MODULATE         SHADER                  "res\\PS_MODULATE.psh"
-IDR_PS_MODULATE2X       SHADER                  "res\\PS_MODULATE2X.psh"
-IDR_PS_MODULATE4X       SHADER                  "res\\PS_MODULATE4X.psh"
-IDR_PS_ADD              SHADER                  "res\\PS_ADD.psh"
-IDR_PS_ADDSIGNED        SHADER                  "res\\PS_ADDSIGNED.psh"
-IDR_PS_ADDSIGNED2X      SHADER                  "res\\PS_ADDSIGNED2X.psh"
-IDR_PS_SUBTRACT         SHADER                  "res\\PS_SUBTRACT.psh"
-IDR_PS_ADDSMOOTH        SHADER                  "res\\PS_ADDSMOOTH.psh"
-IDR_PS_BLENDDIFFUSEALPHA SHADER                  "res\\PS_BLENDDIFFUSEALPHA.psh"
-IDR_PS_BLENDTEXTUREALPHA SHADER                  "res\\PS_BLENDTEXTUREALPHA.psh"
-IDR_PS_BLENDFACTORALPHA SHADER                  "res\\PS_BLENDFACTORALPHA.psh"
-IDR_PS_BLENDTEXTUREALPHAPM SHADER                  "res\\PS_BLENDTEXTUREALPHAPM.psh"
-IDR_PS_BLENDCURRENTALPHA SHADER                  "res\\PS_BLENDCURRENTALPHA.psh"
-IDR_PS_MODULATEALPHA_ADDCOLOR SHADER                  "res\\PS_MODULATEALPHA_ADDCOLOR.psh"
-IDR_PS_MODULATECOLOR_ADDALPHA SHADER                  "res\\PS_MODULATECOLOR_ADDALPHA.psh"
-IDR_PS_MODULATEINVALPHA_ADDCOLOR SHADER                  "res\\PS_MODULATEINVALPHA_ADDCOLOR.psh"
-IDR_PS_MODULATEINVCOLOR_ADDALPHA SHADER                  "res\\PS_MODULATEINVCOLOR_ADDALPHA.psh"
-IDR_PS_DOTPRODUCT3      SHADER                  "res\\PS_DOTPRODUCT3.psh"
-IDR_PS_MULTIPLYADD      SHADER                  "res\\PS_MULTIPLYADD.psh"
-IDR_PS_LERP             SHADER                  "res\\PS_LERP.psh"
-IDR_PS_SHADER           SHADER                  "res\\PS_SHADER.psh"
-IDR_PS_DETAILMAP        SHADER                  "res\\PS_DETAILMAP.psh"
-IDR_PS_MAP              SHADER                  "res\\PS_MAP.psh"
 
 /////////////////////////////////////////////////////////////////////////////
 //
@@ -319,7 +289,9 @@ LANGUAGE 18, 1
 #pragma code_page(65001)
 #endif //_WIN32
 #include "res\TClient.rc2"  // non-Microsoft Visual C++ edited resources
+#ifndef TCLIENT_NO_MFC
 #include "l.kor\afxres.rc"          // Standard components
+#endif
 #endif
 
 /////////////////////////////////////////////////////////////////////////////

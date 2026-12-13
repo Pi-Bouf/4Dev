@@ -1,4 +1,6 @@
 #include "stdafx.h"
+#include "TWorldFrame.h"
+#include "TWorldEffects.h"
 #include "Resource.h"
 #include "TClientWnd.h"
 #include "TItemUpDlg.h"
@@ -1080,16 +1082,19 @@ void CTClientGame::CalcSCENE( DWORD dwTick)
 	CalcBREATH(dwTick);
 	CalcLAVA(dwTick);
 
-	if(m_pMainChar->m_dwDropDamage &&
-		(m_pMainChar->m_pTREGION ? m_pMainChar->m_pTREGION->m_bContryID != TCONTRY_PEACE : TRUE) )
+	if(m_pMainChar->m_dwDropDamage)
 	{
-		SendCS_DROPDAMAGE_REQ(
-			m_pMainChar->m_dwID,
-			m_pMainChar->m_bType,
-			m_pMainChar->m_dwDropDamage,
-			m_pMainWnd->m_bChannel,
-			m_vMAP.m_wMapID);
+		if( !m_pMainChar->m_pTREGION || m_pMainChar->m_pTREGION->m_bContryID != TCONTRY_PEACE )
+		{
+			SendCS_DROPDAMAGE_REQ(
+				m_pMainChar->m_dwID,
+				m_pMainChar->m_bType,
+				m_pMainChar->m_dwDropDamage,
+				m_pMainWnd->m_bChannel,
+				m_vMAP.m_wMapID);
+		}
 
+		// A fall in a peace region is discarded, never deferred until the player leaves it.
 		m_pMainChar->m_dwDropDamage = 0;
 	}
 
@@ -1130,7 +1135,7 @@ void CTClientGame::CalcSCENE( DWORD dwTick)
 	catch(...)
 	{
 		m_pMainWnd->MessageBoxOK(
-			"Error occured in the new skill system. Code : 0x0A, Please report this to the 4Story Team.",
+			CTChart::Localize("Error occured in the new skill system. Code : 0x0A, Please report this to the 4Story Team."),
 			TSTR_CANCEL,
 			GM_CLOSE_MSGBOX,
 			0 );
@@ -1362,6 +1367,7 @@ LPTEXTURESET CTClientGame::ImagesToTextures(DWORD dwID, BOOL bResetDevice, CD3DD
 
 HRESULT CTClientGame::Render( DWORD dwTickCount)
 {
+	const auto renderStart = WorldCapture().recording ? TPerfNow() : 0;
 	static DWORD dwPrevTick = GetTickCount();
 	if (GetTickCount() - dwPrevTick >= 1000)
 	{
@@ -1491,6 +1497,15 @@ HRESULT CTClientGame::Render( DWORD dwTickCount)
 		BeginGHOSTScene();
 	TPERF_LAP("ui ticks");
 
+	auto* fx = WorldEffects();
+	if(fx)
+	{
+		const auto& dir = m_vLIGHT[0].m_Light.Direction;
+		if(CheckGHOSTScene() || !fx->BeginWorldFX(m_pCamera->m_matView, m_pCamera->m_matProjection,
+			m_pCamera->m_vPosition, D3DXVECTOR3(-dir.x,-dir.y,-dir.z)))
+			fx = nullptr;
+	}
+
 	m_pDevice->m_pDevice->SetRenderState( D3DRS_AMBIENT, 0xFFFFFFFF);
 	DisableLIGHT();
 	ResetSCENEConstant();
@@ -1524,11 +1539,19 @@ HRESULT CTClientGame::Render( DWORD dwTickCount)
 	TPERF_LAP("fog+target+info");
 
 	bIsEXTVisible = m_vMAP.IsEXTVisible(m_pCamera);
+	if(fx)
+	{
+		fx->exterior = bIsEXTVisible && g_TestEnableFOG && fWaterHeight <= m_pCamera->m_vPosition.y;
+		fx->fogColor = m_dwFogCOLOR;
+	}
 	if( GetFarIMAGEOption() && bIsEXTVisible )
 	{
 		m_pDevice->m_pDevice->SetRenderState( D3DRS_AMBIENT, m_dwFogCOLOR);
 		DisableLIGHT();
+		// Horizon geometry uses a second projection with depth writes disabled.
+		if(fx) fx->distant = fx->exterior;
 		RenderTSILHOUETTE();
+		if(fx && fx->distant) fx->EndDistant();
 		m_pDevice->m_pDevice->SetRenderState( D3DRS_AMBIENT, 0xFF000000);
 	}
 	TPERF_LAP("silhouettes");
@@ -1538,6 +1561,7 @@ HRESULT CTClientGame::Render( DWORD dwTickCount)
 
 
 
+	if(fx) fx->casters = true;
 	RenderBSP();
 	DisableLIGHT();
 	TPERF_LAP("bsp");
@@ -1545,6 +1569,8 @@ HRESULT CTClientGame::Render( DWORD dwTickCount)
 	if( bIsEXTVisible)
 		m_vMAP.Render(m_pDevice);
 	TPERF_LAP("terrain");
+	auto& capture = WorldCapture();
+	const LONGLONG objectStart = capture.recording ? TPerfNow() : 0;
 
 	CTDynamicBillboard::ClearBUF();
 	SetAmbient(0,0,0);
@@ -1568,6 +1594,12 @@ HRESULT CTClientGame::Render( DWORD dwTickCount)
 	EnableLIGHT();
 
 	RenderTOBJ( &m_vMAP.m_vTDRAW, dwTickCount, m_bDrawGROUND);
+	if(capture.recording)
+	{
+		capture.frame.inWorld = true;
+		capture.frame.objectTicks += TPerfNow() - objectStart;
+	}
+	if(fx) fx->casters = false;
 	TPERF_LAP("objects");
 	CTDynamicBillboard::UpdateBUF(
 		m_pDevice,
@@ -1588,10 +1620,13 @@ HRESULT CTClientGame::Render( DWORD dwTickCount)
 
 	CTachyonMesh::BeginGlobalDraw(m_pDevice->m_pDevice);
 
+	if(fx && !m_vMAP.m_mapTWATER.empty())
+		fx->SnapshotWater();
 	m_vMAP.RenderWATER(
 		m_pDevice,
 		m_pCamera);
 
+	if(fx) fx->water = false;
 	m_vMAP.RenderLAVA(
 		m_pDevice,
 		m_pCamera);
@@ -1605,6 +1640,7 @@ HRESULT CTClientGame::Render( DWORD dwTickCount)
 		m_pCamera,
 		CTClientObjBase::GetCullDIST() / 2.0f);
 	TPERF_LAP("sfx render");
+	if(fx) fx->FinishWorldFX();
 
 	m_pDevice->m_pDevice->SetRenderState( D3DRS_FOGENABLE, FALSE);
 
@@ -1627,6 +1663,7 @@ HRESULT CTClientGame::Render( DWORD dwTickCount)
 
 	m_vTSCENE_PLAYER.Render(this);
 	TPERF_LAP("numbers+misc");
+	const auto uiStart = capture.recording ? TPerfNow() : 0;
 
 	if(m_bShowUI)
 	{
@@ -1644,6 +1681,20 @@ HRESULT CTClientGame::Render( DWORD dwTickCount)
 
 	if( SUCCEEDED(hr) && m_vDRAG.m_pIMAGE )
 		hr = m_vDRAG.m_pIMAGE->Render(dwTickCount);
+
+	if(fx && m_bShowUI && SUCCEEDED(hr) && m_vTFRAME[TFRAME_CHARINFO_NEW] &&
+		m_vTFRAME[TFRAME_CHARINFO_INNER] && !m_vTFRAME[TFRAME_CHARINFO_INNER]->IsVisible())
+	{
+		const auto start = capture.recording ? TPerfNow() : 0;
+		static_cast<CTCharNewDlg*>(m_vTFRAME[TFRAME_CHARINFO_NEW])->PreparePanelTile(*fx);
+		if(capture.recording) capture.frame.panelPrepare += TPerfNow() - start;
+	}
+	if(capture.recording)
+	{
+		const auto now = TPerfNow();
+		capture.frame.ui += now - uiStart;
+		capture.frame.game += now - renderStart;
+	}
 	TPERF_LAP("ui render");
 
 	CTClientGuildMark::MReset();
@@ -2612,7 +2663,7 @@ void CTClientGame::RenderTOBJ( LPLISTTOBJBASE pLIST,
 	CTachyonMesh::BeginGlobalDraw(m_pDevice->m_pDevice);
 	for( itTOBJ = pLIST->begin(); itTOBJ != pLIST->end(); itTOBJ++)
 	{
-		if( !(*itTOBJ)->m_bDynamicOBJ &&
+		if( *itTOBJ != m_pMainChar && !(*itTOBJ)->m_bDynamicOBJ &&
 			!(*itTOBJ)->m_bLastDraw )
 			RenderTOBJ( *itTOBJ, dwTick);
 
@@ -2637,9 +2688,15 @@ void CTClientGame::RenderTOBJ( LPLISTTOBJBASE pLIST,
 	m_pDevice->m_pDevice->SetTexture( 0, CTClientObjBase::m_pTSHADOW->GetTexture());
 	CTMath::GetUVMatrix( &vUV, &vKEY);
 
+	// A small contact patch bridges the gap from the cascade depth bias.
+	// Keep the original shadow option, ground projection and classic scale.
+	const auto* activeFX = WorldEffects();
+	const bool modern = activeFX && activeFX->casters;
+	if(modern) m_pDevice->m_pDevice->SetRenderState(D3DRS_TEXTUREFACTOR, 0x50000000);
 	for( itTOBJ = pLIST->begin(); itTOBJ != pLIST->end(); itTOBJ++)
 		if((*itTOBJ)->GetDrawShadow())
-			RenderTSQUARE( (*itTOBJ), &vUV, NULL, TOBJSHADOW_SCALE);
+			RenderTSQUARE( (*itTOBJ), &vUV, NULL, modern ? TOBJSHADOW_SCALE * 0.72f : TOBJSHADOW_SCALE);
+	if(modern) m_pDevice->m_pDevice->SetRenderState(D3DRS_TEXTUREFACTOR, 0xC0000000);
 
 	if( m_pTNODEPATH || m_pTNODEPORTAL )
 	{
@@ -2714,17 +2771,25 @@ void CTClientGame::RenderTOBJ( LPLISTTOBJBASE pLIST,
 	CTachyonMesh::BeginGlobalDraw(m_pDevice->m_pDevice);
 	for( itTOBJ = pLIST->begin(); itTOBJ != pLIST->end(); itTOBJ++)
 		if( (*itTOBJ)->m_bDynamicOBJ &&
-			!(*itTOBJ)->m_bLastDraw )
+			!(*itTOBJ)->m_bLastDraw && *itTOBJ != m_pMainChar )
 			RenderTOBJ( *itTOBJ, dwTick);
 	CTachyonMesh::EndGlobalDraw(m_pDevice->m_pDevice);
 
 	CTachyonMesh::BeginGlobalDraw(m_pDevice->m_pDevice);
 	for( itTOBJ = pLIST->begin(); itTOBJ != pLIST->end(); itTOBJ++)
-		if((*itTOBJ)->m_bLastDraw)
+		if((*itTOBJ)->m_bLastDraw && *itTOBJ != m_pMainChar)
 			RenderTOBJ( *itTOBJ, dwTick);
 	CTachyonMesh::EndGlobalDraw(m_pDevice->m_pDevice);
 
-	RenderTOBJ( m_pMainChar, dwTick);
+	// The mount draws its rider through m_mapEQUIP in saddle space.
+	// Only the main world list owns the standalone player pass.
+	if(pLIST == &m_vMAP.m_vTDRAW)
+	{
+		const bool mounted = m_pMainChar->GetRidingPet() != nullptr;
+		if(WorldCapture().recording) WorldCapture().frame.mountedFrames = mounted;
+		if(!mounted && m_pMainChar->m_bAlpha)
+			RenderTOBJ(m_pMainChar, dwTick);
+	}
 
 	fDepthBias = EXTBIAS_BASE;
 	m_pDevice->m_pDevice->SetRenderState( D3DRS_DEPTHBIAS, *((LPDWORD) &fDepthBias));
@@ -2769,7 +2834,30 @@ void CTClientGame::RenderTOBJ( CTClientObjBase *pTOBJ,
 	}
 	else if(m_bDrawOBJ)
 	{
+		if(WorldCapture().recording)
+		{
+			auto& frame = WorldCapture().frame;
+			++(pTOBJ->m_bDynamicOBJ ? frame.dynamic : frame.fixed);
+		}
+		// Supply a height range for non-interactive props. Only reviewed
+		// foliage materials within the object can actually move.
+		auto* vegetation = WorldEffects();
+		if(vegetation && vegetation->casters && !pTOBJ->m_bDynamicOBJ &&
+			pTOBJ->m_bType == OT_NONE && !pTOBJ->m_bHouseMesh && !pTOBJ->m_dwHouseID &&
+			pTOBJ->m_bCollisionType == TCOLLISION_NONE && pTOBJ->m_fSizeY > 0.05f &&
+			pTOBJ->m_fSizeY < 12.0f)
+		{
+			vegetation->rootY = pTOBJ->GetPosition().y;
+			vegetation->plantHeight = pTOBJ->m_fSizeY;
+		}
+		// Inherit actor lighting through recursive equipment draws, including rigid parts.
+		const bool previousActor = vegetation && vegetation->actorPass;
+		if(vegetation)
+			vegetation->actorPass = pTOBJ == m_pMainChar || pTOBJ->m_bType == OT_PC ||
+				pTOBJ->m_bType == OT_MON || pTOBJ->m_bType == OT_NPC || pTOBJ->m_bType == OT_RECALL ||
+				pTOBJ->m_bType == OT_SELF || pTOBJ->m_bType == OT_COMPANION;
 		SetMaterial(pTOBJ);
+		const auto previousZWrite = pTOBJ->m_bZWrite;
 
 		if(pTOBJ->m_pTDBB)
 			pTOBJ->m_pTDBB->ResetTick();
@@ -2791,8 +2879,19 @@ void CTClientGame::RenderTOBJ( CTClientObjBase *pTOBJ,
 				D3DCOLORWRITEENABLE_BLUE);
 		}
 
+		// Track the player inside the color pass, including the saddle attachment.
+		// Exclude transparent depth prepasses, selection outlines and UI previews.
+		auto& capture = WorldCapture();
+		if(capture.recording)
+			capture.frame.playerInColorPass = static_cast<CTachyonObject*>(m_pMainChar);
 		pTOBJ->Render( m_pDevice, m_pCamera);
-		pTOBJ->m_bZWrite = TRUE;
+		capture.frame.playerInColorPass = nullptr;
+		pTOBJ->m_bZWrite = previousZWrite;
+		if(vegetation)
+		{
+			vegetation->plantHeight = 0;
+			vegetation->actorPass = previousActor;
+		}
 
 		if( bHighlight )
 			SetAmbient( 0, 0, 0);
@@ -2926,7 +3025,7 @@ void CTClientGame::RenderTTEXT( CTClientObjBase *pTOBJ)
 
 
 					if(IsInBOWMap() || IsInBRMap())
-						strTITLE = "4Story";
+						strTITLE = CTChart::Localize("4Story");
 					else
 						strTITLE = pTCHAR->m_strGUILD;
 
@@ -10555,6 +10654,8 @@ int CTClientGame::OnSessionMsg( CTachyonSession *pSession, CPacket *pPacket)
 
 void CTClientGame::ReleaseForTELEPORT()
 {
+	// Pending damage belongs to the old location, including falls suppressed in Thebekut.
+	m_pMainChar->m_dwDropDamage = 0;
 	((CTClientObjBase *) m_pMainChar)->CalcTick( m_pDevice->m_pDevice, 0);
 	m_pCtrlHost = m_pMainChar;
 
@@ -13618,7 +13719,7 @@ void CTClientGame::OnRClick( UINT nFlags, CPoint pt)
 	TListItem* pListItem = m_pChatFrame->HitTestChatList( pt );
 	if( pListItem && pListItem->m_param != m_pMainChar->m_dwID && !m_pMainChar->IsFlashed() )
 	{
-		CTClientChar* pChar = FindPlayer( pListItem->m_param );
+		CTClientChar* pChar = FindPlayer( static_cast<DWORD>(pListItem->m_param) );
 		CTChatListItem* pChatListItem = static_cast<CTChatListItem*>( pListItem );
 
 		if( pChar )
@@ -14135,7 +14236,7 @@ void CTClientGame::ShotSkill( LPTSKILL pTSKILL, CTClientObjBase * pTOBJ, LPTSKIL
 	catch(...)
 	{
 		CString x;
-		x.Format("Exception occured in the Skill System. Code : 0x04 Please report this to the 4Story Team");
+		x.Format(CTChart::Localize("Exception occured in the Skill System. Code : 0x04 Please report this to the 4Story Team"));
 		m_pMainWnd->MessageBoxOK(
 			x,
 			TSTR_OK,
@@ -14411,7 +14512,7 @@ void CTClientGame::LineSHOT( CTClientObjBase *pTATTACK,
 	catch(...)
 	{
 		CString x;
-		x.Format("Exception occured in the Skill System. Code : 0x02 Please report this to the 4Story Team");
+		x.Format(CTChart::Localize("Exception occured in the Skill System. Code : 0x02 Please report this to the 4Story Team"));
 		m_pMainWnd->MessageBoxOK(
 			x,
 			TSTR_OK,
@@ -14595,7 +14696,7 @@ BOOL CTClientGame::Defend( CTClientObjBase *pTATTACK,
 	catch(...)
 	{
 		CString x;
-		x.Format("Exception occured in the Skill System. Code : 0x06 Please report this to the 4Story Team");
+		x.Format(CTChart::Localize("Exception occured in the Skill System. Code : 0x06 Please report this to the 4Story Team"));
 		m_pMainWnd->MessageBoxOK(
 			x,
 			TSTR_OK,
@@ -16973,6 +17074,7 @@ void CTClientGame::ResetNPCTalkUI()
 	CTNPCTalkDlg *pTNPCTalkDlg = (CTNPCTalkDlg *)m_vTFRAME[TFRAME_NPCDIALOG];
 	std::map<DWORD, std::vector<LPTQUEST>> mapQuest[3];
 
+	pTNPCTalkDlg->ClearQuestSelection();
 	for (BYTE i = 0; i < 3; ++i)
 	{
 		pTNPCTalkDlg->m_QuestList[i].DeleteQuestList();
@@ -20457,7 +20559,7 @@ void CTClientGame::UseTItem( BYTE bInvenID,
 			if (!pStyleDlg->InitData(pDlg->m_bCurSelSlot, pTITEM->GetCompanionID(), bInvenID, bSlotID))
 			{
 				m_pMainWnd->MessageBoxOK(
-					"The companion transform cannot be accessed.",
+					CTChart::Localize("The companion transform cannot be accessed."),
 					TSTR_OK,
 					GM_CLOSE_MSGBOX,
 					0 );
@@ -20915,7 +21017,7 @@ void CTClientGame::UseTItem( BYTE bInvenID,
 			else
 			{
 				m_pMainWnd->MessageBoxOK(
-					"You can't use this Item outside of Thebekut",
+					CTChart::Localize("You can't use this Item outside of Thebekut"),
 					TSTR_OK,
 					GM_CLOSE_MSGBOX,
 					0,
@@ -24980,7 +25082,7 @@ void CTClientGame::CheckTMINIMAP( UINT nFlags, CPoint point)
 		vTAUTOPATH.m_fPosZ = vTPOS.z;
 
 		CString test;
-		test.Format("You are walking to position %d, %d", (DWORD)vTPOS.x, (DWORD)vTPOS.z);
+		test.Format(CTChart::Localize("You are walking to position %d, %d"), (DWORD)vTPOS.x, (DWORD)vTPOS.z);
 
 		pMain->ResetPositionMsg(test);
 
@@ -28860,7 +28962,7 @@ void CTClientGame::FinishSkill(CTClientObjBase *pTATTACK,
 	catch(...)
 	{
 		CString x;
-		x.Format("Exception occured in the Skill System. Code : 0x00 Please report this to the 4Story Team");
+		x.Format(CTChart::Localize("Exception occured in the Skill System. Code : 0x00 Please report this to the 4Story Team"));
 		m_pMainWnd->MessageBoxOK(
 			x,
 			TSTR_OK,
@@ -28957,7 +29059,7 @@ void CTClientGame::AddEffectScrolls()
 	{
 		LPTITEM NewScroll = new TITEM(*Default);
 		NewScroll->m_wItemID = 24500 + i;
-		NewScroll->m_strNAME = "Formula of Transformation";
+		NewScroll->m_strNAME = CTChart::Localize("Formula of Transformation");
 		AddEffectString(i, NewScroll->m_strNAME);
 
 		CTChart::m_mapTITEMTEMP.insert(MAPTITEMTEMP::value_type(NewScroll->m_wItemID, NewScroll));

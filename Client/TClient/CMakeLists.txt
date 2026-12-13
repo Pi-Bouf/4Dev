@@ -1,4 +1,4 @@
-# The game client (TClient.vcxproj)
+# The game client
 
 set(TClient_SOURCES
     ../../Lib/Own/GameConfig/GameConfig.cpp
@@ -303,21 +303,42 @@ if(WIN32)
         dxguid strmiids
         advapi32 imm32 version dbghelp psapi
     )
-    if(NOT TCLIENT_NO_D3D9)
-        target_link_libraries(TClient PRIVATE d3d9 d3dx9)
-    endif()
     target_link_options(TClient PRIVATE
         /DEBUG
         /INCREMENTAL:NO
         /LARGEADDRESSAWARE
-        $<$<STREQUAL:${TCLIENT_ARCH},x86>:/SAFESEH:NO>
         /OPT:REF
         /OPT:NOICF
         /MAP
         /MAPINFO:EXPORTS
-        "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'"
+        "/MANIFESTUAC:level='asInvoker' uiAccess='false'"
     )
 endif()
+set(_client_dir "${TCLIENT_ROOT}/Game")
+if(WIN32)
+    set(_client_dir "${_client_dir}/x64")
+endif()
+
+set(_client_ready TClient)
+if(WIN32)
+    get_filename_component(_compiler_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    find_program(TCLIENT_READOBJ llvm-readobj HINTS "${_compiler_dir}" REQUIRED)
+    add_custom_target(VerifyClient ALL
+        COMMAND "${CMAKE_COMMAND}" "-DEXE=$<TARGET_FILE:TClient>" "-DREADOBJ=${TCLIENT_READOBJ}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/../cmake/VerifyClient.cmake"
+        DEPENDS TClient
+        VERBATIM)
+    set(_client_ready VerifyClient)
+endif()
+if(TCLIENT_DEPLOY_TO_GAME)
+    add_custom_target(DeployClient ALL
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${_client_dir}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:TClient>" "${_client_dir}/TClient.exe"
+        DEPENDS ${_client_ready}
+        COMMENT "Deploying TClient.exe to ${_client_dir}"
+        VERBATIM)
+endif()
+
 # Fonts with Arial's metrics, for the text drawn from font files where Arial is not installed.
 add_custom_command(TARGET TClient POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:TClient>/Fonts"
