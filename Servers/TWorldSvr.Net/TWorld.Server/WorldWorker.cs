@@ -70,6 +70,8 @@ public sealed class WorldWorker : BackgroundService
                 await LoadServerMessagesAsync(gameDb, state, stoppingToken);
                 await LoadRpsAsync(gameDb, state, stoppingToken);
                 await LoadCmGiftsAsync(gameDb, state, stoppingToken);
+                state.Operators.AddRange(await gameDb.LoadOperatorsAsync(stoppingToken));
+                _log.LogInformation("Operators loaded: {Count}.", state.Operators.Count);
             }
             catch (Exception ex) { _log.LogWarning(ex, "Game DB unavailable at startup."); }
 

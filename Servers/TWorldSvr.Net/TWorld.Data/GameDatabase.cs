@@ -248,6 +248,17 @@ public sealed class GameDatabase
         return list;
     }
 
+    /// <summary>C++ <c>CTBLOperatorChart</c>: the operators' character ids.</summary>
+    public async Task<List<uint>> LoadOperatorsAsync(CancellationToken ct = default)
+    {
+        await using var c = await OpenAsync(ct);
+        await using var cmd = new SqlCommand("SELECT dwOperatorID FROM TOPERATORTABLE", c);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        var list = new List<uint>();
+        while (await r.ReadAsync(ct)) list.Add(r.GetUIntSafe(0));
+        return list;
+    }
+
     /// <summary>CTBLGetCharInfo — look a character up by exact name (for the GM tournament-event PLAYERADD).
     /// Returns 0, 1, or &gt;1 rows; the caller treats anything but exactly one as a failure.</summary>
     public async Task<List<CharInfoRow>> GetCharInfoByNameAsync(string name, CancellationToken ct = default)

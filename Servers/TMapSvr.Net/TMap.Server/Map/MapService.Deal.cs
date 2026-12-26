@@ -11,8 +11,8 @@ namespace TMap.Server.Map;
 /// and only leave the bag at execution; a full guard (<c>ValidDealItem</c> + double <c>CanPush</c>) precedes any
 /// mutation, so a full bag aborts cleanly with no partial trade.
 ///
-/// <para><b>Deferred (documented, PORT_STATUS.md):</b> the <c>IsActionBlock</c>
-/// / <c>CanTalk</c> nation gates on the invite; the ~20 whole-player <b>deal-lock</b> guards that block
+/// <para>The invite has the C++ gates: tutorial, stores, block list, busy (<c>IsActionBlock</c>) and kingdom (<c>CanTalk</c>, S8a).</para>
+/// <para><b>Deferred (documented, PORT_STATUS.md):</b> the ~20 whole-player <b>deal-lock</b> guards that block
 /// move/sell/use/drop/bank/mail while <c>m_bStatus &gt;= DEAL_START</c> (the execution-time <c>ValidDeal</c>
 /// re-check already guarantees trade integrity if an offered item is moved/consumed mid-deal); the cross-map
 /// <c>MW_DEALITEMERROR</c> teardown (deal is same-map); and the UDP trade log (a no-op in the C++ build).
@@ -30,15 +30,19 @@ public sealed partial class MapService
     // ==================== handlers ====================
 
     /// <summary>C++ <c>OnCS_DEALITEMASK_REQ</c> (CSHandler.cpp:10774) — invite <c>strTarget</c> to trade: resolve
-    /// the target and push the ask to them. (The block-list / action / nation gates are deferred.)</summary>
+    /// the target and push the ask to them, past the tutorial / store / block-list / busy / kingdom gates.</summary>
     private void OnCS_DEALITEMASK_REQ(ClientSession s, PacketReader r)
     {
         if (s.State != EnterState.InGame || !s.IsMain || s.Char is not { } ch) return;
+        if (IsTutorial(ch) || IsTournamentChar(ch)) return;                                    // C++ ProtectTutorial / IsTournamentPlayer
         string targetName = r.ReadString();
+        if (s.Store.IsOpen) return;
         var t = FindByName(targetName);
-        if (t is null || t == s || !t.IsMain || t.State != EnterState.InGame || t.Char is null) return;  // silent (C++ FindPlayer gate)
-        if (IsTournamentChar(t.Char)) return;                                                 // not with a tournament character
-        if (!CheckProtected(t.Char, ch.CharId, ProtectedDeal)) { SendCS_DEALITEMEND_ACK(s, DealResult.Deny, targetName); return; }
+        if (t is null || t == s || !t.IsMain || t.State != EnterState.InGame || t.Char is not { } tc) return;  // silent (C++ FindPlayer gate)
+        if (t.Store.IsOpen || IsTournamentChar(tc)) return;                                    // not with a store keeper or a tournament character
+        if (!CheckProtected(tc, ch.CharId, ProtectedDeal)) { SendCS_DEALITEMEND_ACK(s, DealResult.Deny, targetName); return; }
+        if (IsActionBlock(ch) || IsActionBlock(tc)) { SendCS_DEALITEMEND_ACK(s, DealResult.Busy, targetName); return; }
+        if (!CanTalk(ch, ChatGroup.Near, tc.Country, tc.AidCountry)) { SendCS_DEALITEMEND_ACK(s, DealResult.CantDeal, targetName); return; }
         SendCS_DEALITEMASK_ACK(t, ch.Name);   // to the target only
     }
 

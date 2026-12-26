@@ -65,7 +65,7 @@ public sealed partial class WorldService
                 case Msg.MW_CHECKMAIN_ACK: OnMW_CHECKMAIN_ACK(session, r); break;
                 case Msg.MW_CLOSECHAR_ACK: OnMW_CLOSECHAR_ACK(session, r); break;
                 case Msg.MW_CHECKCONNECT_ACK: OnMW_CHECKCONNECT_ACK(session, packet); break;
-                case Msg.MW_CHAT_ACK: OnMW_CHAT_ACK(session, packet); break;
+                case Msg.MW_CHAT_ACK: OnMW_CHAT_ACK(session, r); break;
                 case Msg.CT_CTRLSVR_REQ: _state.ControlServer = session; _log.LogInformation("Control server registered."); break;
 
                 // --- Phase 2: guild ---
@@ -473,11 +473,6 @@ public sealed partial class WorldService
         var ch = _state.FindChar(charId, key);
         if (ch is null) { SendDelChar(session, charId, key, true, false); return; }
         CloseChar(ch);
-    }
-
-    private void OnMW_CHAT_ACK(ServerSession session, byte[] packet)
-    {
-        foreach (var s in _state.Servers.Values) s.Conn.Send(packet);
     }
 
     // ===== Phase 2: guild handlers =====
