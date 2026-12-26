@@ -1784,6 +1784,10 @@ The phase write-ups above stop at Phase 46; what followed is recorded in the com
 - **S7g** — the drained HP/MP given back to the attacker (`MW_GETBLOOD_REQ`: draining did nothing before), the magic mirror
   (a missed physical skill turned on a player or monster attacker), the doppelganger's looks (`CS_OTHERSELF`), SMS letters
   (`TSaveSMS`), `CS_RESETHOST` (a no-op in the C++).
+- **S8a** — chat (`MapService.Chat.cs`): world-relayed lines never reached anyone before (the world echoed `MW_CHAT_ACK` raw and
+  `OnMW_CHAT_REQ` was a stub), so party, guild, mercenary, corps, map and world lines and whispers to other maps now arrive; the
+  kingdom check (`CanTalk`) on every chat and on the trade invite, operator lines, the forged-name (30000 min) and flood (5 min)
+  chat bans, shown-item checks, the whisper echo's target name. TBot `chat` 17/17 live.
 
 ## ✅ The roadmap is done
 

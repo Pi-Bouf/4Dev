@@ -19,7 +19,7 @@ none change the handler surface. The precise list is at the bottom.
 
 ## ✅ Done
 
-- [x] **Core session** — map connect, full char-login handshake (ENTERSVR→CHARINFO/ROUTE→CHARDATA→ENTERCHAR→**CHECKMAIN→CONRESULT**), close, keepalive, chat relay
+- [x] **Core session** — map connect, full char-login handshake (ENTERSVR→CHARINFO/ROUTE→CHARDATA→ENTERCHAR→**CHECKMAIN→CONRESULT**), close, keepalive, chat relay (S8a, `WorldService.Chat.cs`: party, guild + mercenaries, corps, map/world/show lines, whispers by id then name with the kingdom check, whispers to the online operators of the same kingdom from `TOPERATORTABLE`; it used to echo `MW_CHAT_ACK` back raw, so nothing arrived)
 - [x] **Guild** + **guild extended** (cabinet, articles, fame, wanted, volunteering, points, PvP record, skills, cooldowns, tactics sub-guild)
 - [x] **Party** + **Corps**
 - [x] **Friends** (incl. `PROTECTEDCHECK` online-status) + **Soulmate**
