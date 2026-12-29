@@ -43,7 +43,7 @@ public sealed class Auction
 /// bid" check then compared unlike ids) — always the account now; an end the database refused (its clock not there yet) left the lot
 /// stuck until a restart — tried again a minute later; lots ended, cancelled or bought stayed counted in the 30 until the list was
 /// opened; the seller-name sort was not a strict order. A watch list change is saved at once (the C++ saves it at logout). <b>Not
-/// ported:</b> the security-code lock and the channel (main cell) gate — one map server owns every cell.</para>
+/// ported:</b> the channel (main cell) gate — one map server owns every cell. The security-code lock is MapService.SecureCode.cs'.</para>
 /// </summary>
 public sealed partial class MapService
 {

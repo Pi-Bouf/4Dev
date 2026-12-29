@@ -158,7 +158,7 @@ public sealed partial class WorldService
 
         // The kingdom balance, once a minute (C++ OnTimer's per-minute block, WorldService.Nation.cs).
         int minute = DateTime.UtcNow.Minute;
-        if (minute != _state.BalanceMinute) { _state.BalanceMinute = minute; RecalcCountryBalance(); }
+        if (minute != _state.BalanceMinute) { _state.BalanceMinute = minute; RecalcCountryBalance(); await SendReservedPostsAsync(); }   // + the reserved mails (WorldService.ReservedPost.cs)
 
         // Phase 4: drive the BoW + BR phase machines and the battle-time machine off the same 1-second tick.
         uint nowSec = (uint)DateTime.UtcNow.TimeOfDay.TotalSeconds;
@@ -213,6 +213,7 @@ public sealed partial class WorldService
             {
                 await _rankDb.InitMonthRankAsync(_state.RankMonth);
                 int k = 0;
+                uint topPoint = 0;                                                   // the all-time leader's points (dwTopPoint)
                 for (int i = 0; i < Proto.CountryCount; i++)
                     for (int j = 0; j < Proto.FirstGradeGroupCount; j++)
                     {
@@ -221,11 +222,21 @@ public sealed partial class WorldService
                         byte monthRank = (byte)Proto.TotalMonthRankCount;
                         for (int t = k; t < Proto.TotalMonthRankCount; t++)
                             if (rk.CharId == total[t].CharId) { monthRank = (byte)t; break; }
-                        if (monthRank == 0) k = 1;
+                        if (monthRank == 0) { k = 1; topPoint = rk.TotalPoint; }
                         await _rankDb.SaveMonthRankAsync(_state.RankMonth, (byte)j, monthRank, ToRow(rk));
                     }
                 byte next = (byte)(_state.RankMonth + 1); if (next > 12) next -= 12;
                 await _rankDb.InitMonthRankAsync(next);
+                // TInitMonthPvPoint: the month's points cleared in the database and the all-time leader rewarded; a new leader heads
+                // the fame list (C++ OnDM_MONTHRANKSAVE_REQ/ACK).
+                if (await _rankDb.InitMonthPvPointAsync(_state.RankMonth, topPoint) is { } leader)
+                {
+                    var r0 = _state.LastFameRank[0] = new MonthRanker();
+                    r0.CharId = leader.CharId; r0.Name = leader.Name; r0.TotalPoint = leader.TotalPoint; r0.MonthPoint = leader.MonthPoint;
+                    r0.MonthWin = leader.MonthWin; r0.MonthLose = leader.MonthLose; r0.TotalWin = leader.TotalWin; r0.TotalLose = leader.TotalLose;
+                    r0.Country = leader.Country; r0.Level = leader.Level; r0.Class = leader.Class; r0.Race = leader.Race; r0.Sex = leader.Sex;
+                    r0.Hair = leader.Hair; r0.Face = leader.Face; r0.Guild = leader.Guild;
+                }
             }
             catch (Exception ex) { _log.LogWarning(ex, "Month-rank persistence failed (tables/procs absent?)."); }
         }

@@ -14,7 +14,7 @@ namespace TMap.Server.Map;
 /// <item>Last month's leader of a fame list writes its message (<c>CS_WARLORDSAY_REQ</c>, <c>TSaveWarlordSay</c>), which the world
 /// sends to every map (<c>MW_WARLORDSAY_ACK</c> → <c>MW_WARLORDSAY_REQ</c>, MapService.Rank.cs).</item>
 /// </list>
-/// <para>The security-code lock the C++ checks first is not ported (no secure codes): a player is treated as having none.</para>
+/// <para>The security-code lock the C++ checks first is MapService.SecureCode.cs'.</para>
 /// </summary>
 public sealed partial class MapService
 {

@@ -17,7 +17,7 @@ namespace TMap.Server.Map;
 /// incremental delete; the cabinet open-state (<c>bUse</c>) is written on open (<c>TSaveCabinet</c>). The full
 /// inventory snapshot is scoped to <c>bStorageType=0</c>, so it never clobbers cabinet rows.</para>
 ///
-/// <para><b>Deferred (documented, PORT_STATUS.md):</b> the account secure-code gate; the store/trade/tournament
+/// <para><b>Deferred (documented, PORT_STATUS.md):</b> the store/trade/tournament
 /// gates (state the port doesn't model — treated as always-idle); and the <b>remote NPC-call scroll</b> path
 /// (<c>bNpcInvenID/bNpcItemID</c> set → the map 0/8 restriction + the <c>IK_NPCCALL</c> scroll validate/consume):
 /// the normal cabinet-NPC-adjacent access (the client sends <c>INVEN_NULL</c>/<c>INVALID_SLOT</c>) is fully

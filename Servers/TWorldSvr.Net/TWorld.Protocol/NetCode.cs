@@ -468,6 +468,7 @@ public static class Msg
     public const ushort CT_CMGIFTLIST_REQ = CT_CONTROL + 0x007F;     // control -> world: read the gift catalog
     public const ushort CT_CMGIFTLIST_ACK = CT_CONTROL + 0x0080;     // world -> control: gift catalog
     public const ushort CT_CASHITEMSALE_REQ = CT_CONTROL + 0x0069;   // control -> world: push/clear a cash-item sale
+    public const ushort CT_CASHITEMSALE_ACK = CT_CONTROL + 0x006A;   // world -> control: an ended sale is done (dwIndex · wValue)
 
     // --- CT item-admin (control -> world -> game DB; inline-DB port) ---
     public const ushort CT_ITEMFIND_REQ = CT_CONTROL + 0x0050;       // find item-chart rows by name/id

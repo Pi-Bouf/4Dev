@@ -298,6 +298,14 @@ public class ControlTests
         Assert.True(host.State.CashItemSales.ContainsKey(42));
         Assert.Equal(2, host.State.CashItemSales[42].Items.Count);
         Assert.False(host.State.Servers.Values.First().CashSale);   // flag was reset for re-confirmation
+
+        // The map takes the sale (closing its shop meanwhile); once every map has, the shops open again (C++ OnDM_CASHITEMSALE_ACK).
+        var ack = new PacketWriter(Msg.MW_CASHITEMSALE_ACK);
+        ack.WriteUInt32(42); ack.WriteUInt16(1); ack.WriteByte(1);
+        map.Send(ack);
+        var open = map.Receive(TimeSpan.FromSeconds(5));
+        Assert.Equal(Msg.MW_CASHSHOPSTOP_REQ, open.Id);
+        Assert.Equal((0, 0), (open.ReadByte(), open.ReadByte()));
     }
 
     [Fact]

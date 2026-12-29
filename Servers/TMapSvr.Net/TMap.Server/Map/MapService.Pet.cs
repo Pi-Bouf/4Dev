@@ -19,7 +19,7 @@ namespace TMap.Server.Map;
 /// refused as full or unknown; <c>CS_PETRIDING_REQ</c> does not check the mount id is the player's own pet; and a
 /// permanent pet can be deleted. <b>Changed:</b> <c>CS_PETEFFECTCHANGE_REQ</c> checks the pet exists before reading it
 /// (the C++ read it first) and does not change the shared monster template. <b>Not ported:</b> duels, tournament maps,
-/// the secure code, and Korean premium / PC-bang pets.</para>
+/// and Korean premium / PC-bang pets (the security code is MapService.SecureCode.cs').</para>
 /// </summary>
 public sealed partial class MapService
 {

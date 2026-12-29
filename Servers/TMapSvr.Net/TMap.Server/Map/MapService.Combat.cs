@@ -248,7 +248,7 @@ public sealed partial class MapService
     /// </summary>
     private void HitMonster(Character owner, AttackerPower p, uint attackId, byte attackType, uint hostId,
         SkillTemplate? atkTpl, byte ackSkillLevel, byte canSelect, Monster mon, uint actId, uint aniId, ushort skillId,
-        bool forceMiss, bool triple, float atkX, float atkY, float atkZ, float defX, float defY, float defZ)
+        bool forceMiss, bool triple, float atkX, float atkY, float atkZ, float defX, float defY, float defZ, bool forceHit = false)
     {
         // The DISPLAY attack profile (by the skill's overall attack type) — fills CS_DEFEND_ACK and drives the
         // single GetAtkHitType roll. Each damage COMPONENT below re-picks the physical/magic band from its own
@@ -260,7 +260,7 @@ public sealed partial class MapService
 
         // GetAtkHitType (on the defender = the monster): a level-scaled accuracy roll then a crit roll. Decided
         // ONCE per hit (C++ attacker-side, pre-Defend); every damage component then applies the same result.
-        byte hitType = forceMiss ? HtMiss : HitTypeVsMonster(CombatRng, _templates.Formula(isMagic ? FtypeMar : FtypePar),
+        byte hitType = forceMiss ? HtMiss : forceHit ? HtNormal : HitTypeVsMonster(CombatRng, _templates.Formula(isMagic ? FtypeMar : FtypePar),
             attackerLevel, mon.Level, isMagic ? mon.GetMagicDefLevel() : mon.GetDefendLevel(), critRate, attackLevel);
 
         // ---- CalcDamage — the exec-aware per-data-row dispatch (HP/MP damage + heal/drain), or the basic

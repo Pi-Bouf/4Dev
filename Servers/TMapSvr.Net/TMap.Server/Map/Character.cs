@@ -277,6 +277,16 @@ public sealed class Character
     /// <summary>C++ <c>m_nChatBanTime</c>: the chat is banned until this time (the world's, on entering; MapService.Gm.cs).</summary>
     public long ChatBanTime { get; set; }
 
+    /// <summary>C++ <c>m_pSECURE</c> — the account's security code (MapService.SecureCode.cs), null when none; read on entering.</summary>
+    public SecureCode? Secure { get; set; }
+    public bool SecureLoaded;
+    /// <summary>C++ <c>m_bSecureCurUnlocked</c> — unlocked for this session.</summary>
+    public bool SecureUnlocked { get; set; }
+
+    /// <summary>C++ <c>m_mapTCUSTOMCLOAK</c> — the account's custom cloaks (id → unix time made), read when the list is asked
+    /// for (MapService.Cloak.cs).</summary>
+    public SortedDictionary<ushort, long> CustomCloaks { get; } = new();
+
     /// <summary>Summons saved at the last logout, waiting to come back (MapService.RecallSave.cs): sent to the world at
     /// login, each taken off when the world's copy arrives, and saved again if the player leaves first.</summary>
     public List<(TMap.Data.RecallSaveRow Row, List<TMap.Data.RecallMaintainRow> Buffs)> PendingRecalls { get; } = new();

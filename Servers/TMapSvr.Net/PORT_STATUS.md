@@ -1648,7 +1648,6 @@ it is an **event machine** over three DB tables. Until now the port had the *beh
 the C++ `CTBLAICommand`/`CTBLAICondition`/`CTBLAIChart` queries (DBAccess.h:365-414):
 
 | Table | Columns | Becomes |
-|---|---|---|
 | `TAICMDCHART` | `dwCmdID, bCmdType` | `AiCommandTemplate` — the opcode (`AI_COMMAND`, 15 kinds) |
 | `TAICONCHART` | `dwCmdID, dwConditionID, bConditionType` | its `AiCondition` guards (`AI_CONDITION`, 3 kinds) |
 | `TAICHART` | `dwTriggerID, dwCmdID, dwDelay, bTriggerType, bAIType, bLoop` | `AiScript` — per `bAIType`, a 14-slot trigger table of trigger-id → ordered `AiBinding`s |
@@ -1774,18 +1773,28 @@ The phase write-ups above stop at Phase 46; what followed is recorded in the com
 - **S7c** — the GM tools: an operator's move, move to a player, gifts and chat bans; the world's gifts, chat bans, positions,
   lines, item states and help messages; chat bans held on chat and comments; the map level kick-out; the control server's link
   (`ControlIp`: announcements, kicks, the monster spawn finder and actions, castle info, the monitor).
+- **S7d** — the security code (PIN, per account, `TSECURECODE`): made, changed, switched off and on, unlocked, checked, locked
+  24 h after ten wrong tries; while it is on and not unlocked, the 38 item, money, mail, guild, friend, store, auction and cash
+  requests the C++ guards are refused (the client asks the code).
+- **S7e** — cloaks: the guild mark on a cloak, and the account's custom cloak looks (list, and put on the worn cloak for 4000
+  medals).
+- **S7f** — meeting rooms: the five small conference rooms (maps 1101–1105, an entry ticket) taken by their chief through the
+  portal; the chief's invites through the world (busy players refuse); the room closed and everyone sent to the hall when the
+  chief leaves, logs out, is called to battle or after an hour; saved at the hall; peace zones; no member recall from a room.
+- **S7g** — the drained HP/MP given back to the attacker (`MW_GETBLOOD_REQ`: draining did nothing before), the magic mirror
+  (a missed physical skill turned on a player or monster attacker), the doppelganger's looks (`CS_OTHERSELF`), SMS letters
+  (`TSaveSMS`), `CS_RESETHOST` (a no-op in the C++).
+- **S8a** — chat (`MapService.Chat.cs`): world-relayed lines never reached anyone before (the world echoed `MW_CHAT_ACK` raw and
+  `OnMW_CHAT_REQ` was a stub), so party, guild, mercenary, corps, map and world lines and whispers to other maps now arrive; the
+  kingdom check (`CanTalk`) on every chat and on the trade invite, operator lines, the forged-name (30000 min) and flood (5 min)
+  chat bans, shown-item checks, the whisper echo's target name. TBot `chat` 17/17 live.
 
-## 🚧 Not yet ported — the roadmap
+## ✅ The roadmap is done
 
 Found by diffing the C++ `ON_RECEIVE` table (621 handlers enabled outside the BoW/BR builds) against the .NET dispatch
-(October 2026). What is left that does something:
-
-| Batch | What | C++ handlers |
-|---|---|---|
-| S7d | **Security code** (PIN) — create, change, enable, disable, unlock, check | `CS_SC_*` |
-| S7e | **Cloaks** — custom cloak list/change, guild cloak | `CS_CUSTOMCLOAK_*`, `CS_REGGUILDCLOAK` |
-| S7f | **Meeting rooms** | `CS_/MW_/SM_MEETINGROOM` |
-| S7g | **Misc** — monster tempt/evolve, blood, magic mirror, reset host, other-self, SMS | `MW_MONTEMPT*`, `MW_GETBLOOD`, `MW_MAGICMIRROR`, `CS_RESETHOST`, `CS_OTHERSELF`, `CS_SMSSEND` |
+(October 2026). Every batch is done (S7g closed the list); what remains on purpose:
+- **5.0's three-copy Evocate** (`MW_MONTEMPTEVO`) — the old self-cast is kept by choice (MapService.Tame.cs).
+- **Auto skills** (an equipped skill firing on a hit, with the mirror-type one) and the **mirror for a summon's hit**.
 
 Not needed here:
 - **`DM_*`** — the C++ queues its database calls through its own `DM_*` messages; the .NET handlers call the database

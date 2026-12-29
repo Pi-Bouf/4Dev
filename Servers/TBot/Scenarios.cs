@@ -123,7 +123,7 @@ public static partial class Scenarios
 
     public static async Task<int> RunAsync(BotConfig cfg, CancellationToken ct)
     {
-        if (cfg.Scenario is not ("features" or "castle" or "guild" or "social" or "corps" or "auction" or "minigame" or "drops" or "events" or "balance" or "heroes" or "arena" or "tournament" or "battlequeue" or "itemleftovers" or "cashshop" or "gm" or "respawn")) { Console.Error.WriteLine($"unknown scenario '{cfg.Scenario}'"); return 2; }
+        if (cfg.Scenario is not ("features" or "castle" or "guild" or "social" or "corps" or "auction" or "minigame" or "drops" or "events" or "balance" or "heroes" or "arena" or "tournament" or "battlequeue" or "itemleftovers" or "cashshop" or "gm" or "respawn" or "securecode" or "meetingroom" or "sms" or "chat")) { Console.Error.WriteLine($"unknown scenario '{cfg.Scenario}'"); return 2; }
         if (cfg.Account2.Length == 0 || cfg.GameConnectionString.Length == 0)
         {
             Console.Error.WriteLine($"the {cfg.Scenario} scenario needs --Bot:Account2 and --Bot:GameConnectionString");
@@ -146,6 +146,10 @@ public static partial class Scenarios
         if (cfg.Scenario == "cashshop") return await RunCashShopAsync(cfg); // CashShopScenario.cs
         if (cfg.Scenario == "gm") return await RunGmAsync(cfg); // GmScenario.cs
         if (cfg.Scenario == "respawn") return await RunRespawnAsync(cfg); // RespawnScenario.cs
+        if (cfg.Scenario == "securecode") return await RunSecureCodeAsync(cfg); // SecureCodeScenario.cs
+        if (cfg.Scenario == "meetingroom") return await RunMeetingRoomAsync(cfg); // MeetingRoomScenario.cs
+        if (cfg.Scenario == "sms") return await RunSmsAsync(cfg); // SmsScenario.cs
+        if (cfg.Scenario == "chat") return await RunChatAsync(cfg); // ChatScenario.cs
         var db = new GameDb(cfg.GameConnectionString);
         var cfgA = Clone(cfg, cfg.Account, "[A]");
         var cfgB = Clone(cfg, cfg.Account2, "[B]");

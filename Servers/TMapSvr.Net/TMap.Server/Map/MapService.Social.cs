@@ -24,8 +24,8 @@ public sealed class ProtectedEntry
 /// one asking.</item>
 /// </list>
 /// <para><b>Fixed C++ bug:</b> a friend group renamed with too long a name was refused but still passed on. An option change is
-/// saved at once (the C++ saves the changed ones at logout). <b>Not ported:</b> the security-code lock on erasing a friend or a
-/// group (as for the guild).</para>
+/// saved at once (the C++ saves the changed ones at logout). The security-code lock on erasing a friend or a
+/// group is MapService.SecureCode.cs'.</para>
 /// </summary>
 public sealed partial class MapService
 {

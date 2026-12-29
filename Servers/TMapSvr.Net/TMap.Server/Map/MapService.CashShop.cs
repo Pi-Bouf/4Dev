@@ -24,7 +24,7 @@ namespace TMap.Server.Map;
 /// <para><b>C++ bugs fixed:</b> a sale event cut the already-cut price again (the original price was read from the sale price); a cash
 /// bonus item whose proc failed was lost (its letter back was commented out); put in took the item out of the bag before the
 /// database answered, and gave it back elsewhere or by mail when it failed — here it stays in its slot until the move is done. The
-/// security-code lock the C++ checks first is not ported (no security codes): a player is treated as having none.</para>
+/// security-code lock the C++ checks first is MapService.SecureCode.cs'.</para>
 /// </summary>
 public sealed partial class MapService
 {
@@ -213,7 +213,7 @@ public sealed partial class MapService
     {
         int? ret = await CashCall(db => db.GainCashBonusAsync(ch.CharId, InvalidSlot, InvalidSlot, t.UseValue), (int?)0);
         if (ret is not 0)
-            await MailOperatorItem(ch.CharId, ch.Name, NetString(SvrMsg(MsgItemErrorTitle)), NetString(SvrMsg(MsgItemErrorMessage)), t, 1);
+            await MailOperatorItem(ch.CharId, ch.Name, SvrMsg(MsgItemErrorTitle), NetString(SvrMsg(MsgItemErrorMessage)), t, 1);   // MailOperator wraps the title
     }
 
     /// <summary>C++ <c>SendDM_POSTRECV_REQ(…, MSG_ITEMERROR_TITLE, MSG_ITEMERROR_MESSAGE, POST_PACKATE, …, pItem)</c>: an item that found

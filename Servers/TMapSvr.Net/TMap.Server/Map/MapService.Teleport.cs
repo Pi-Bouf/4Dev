@@ -23,8 +23,8 @@ namespace TMap.Server.Map;
 /// <para>Faithful, flagged: a request with <c>wNpcID = 0</c> skips the NPC, price and item checks and goes
 /// straight to the portal's spawn point — the C++ behaves the same.</para>
 ///
-/// <para><b>Not ported:</b> meeting rooms (the room lock is never released by anything ported, so taking it
-/// would lock it for good — the gate only refuses a room already marked used), tournament lounges, duels, pet
+/// <para>A meeting room's portal takes the room for its chief (MapService.MeetingRoom.cs). <b>Not ported:</b>
+/// tournament lounges, duels, pet
 /// riding, the occupation discount (always 0), <c>TT_LEAVEMAP</c> quest triggers, and the second-server
 /// variant of the chain (<c>ROUTELIST</c>/<c>ADDCONNECT</c>/<c>RELEASEMAIN</c>).</para>
 /// </summary>
@@ -54,6 +54,8 @@ public sealed partial class MapService
         PortalRow? npcPortal = null;
         uint price = 0;
         bool bet = false;                                                                        // C++ bTournamentBat
+        PortalDestination? meetingDest = null;                                                   // C++ pDest + bMeetingRoom
+        int meetingSlot = -1;
         var consume = new List<ushort>();
 
         if (npcId != 0)
@@ -85,7 +87,11 @@ public sealed partial class MapService
 
             foreach (var cond in dest.Conditions)
             {
-                if (cond.Type == PctMeeting && cond.Id != 0) { SendCS_TELEPORT_ACK(s, TprUsed, ch.MapId, 0, 0, 0); return; }
+                if (cond.Type == PctMeeting)                                                     // a meeting room: free, or taken
+                {
+                    if (cond.Id != 0) { SendCS_TELEPORT_ACK(s, TprUsed, ch.MapId, 0, 0, 0); return; }
+                    meetingDest = dest; meetingSlot = Array.IndexOf(dest.Conditions, cond);
+                }
                 if (cond.Type == PctTournamentLounge) bet = true;
                 if (cond.Type == PctHaveItem)
                 {
@@ -122,6 +128,7 @@ public sealed partial class MapService
                 ch.Persist.LastSpawnId = npcPortal.SpawnId;
                 ch.Persist.LastDestination = (uint)(npcPortal.PortalId | (portalId << 16));   // MAKELONG(portal, dest)
             }
+            if (meetingDest is not null) TakeMeetingRoom(ch, meetingDest, meetingSlot);          // MapService.MeetingRoom.cs
             foreach (var itemId in consume) UseItemByTemplate(s, ch, itemId, 1);
         }
         else
@@ -243,6 +250,7 @@ public sealed partial class MapService
         if (s.State != EnterState.InGame) return;
 
         EraseZoneEffects(s, ch);               // C++ ExitMAP → EraseMissionSkill (MapService.Mission.cs)
+        CheckMeetingRoom(s, ch, force: false); // a chief leaving its room frees it (MapService.MeetingRoom.cs)
         ArenaLeave(s, ch); ArenaDequeue(ch.CharId);   // and ArenaLeave + the queue (MapService.Arena.cs)
         TournamentExitMap(s, ch);              // a fighter leaving its match, the real character back (MapService.TournamentMatch.cs)
         SkyGardenExitMap(s, ch);               // and CS_LEAVESKYGARDEN_ACK (MapService.SkyGarden.cs)

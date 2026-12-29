@@ -274,6 +274,10 @@ public static class Msg
     // The kingdom balance, batch S6b (CSProtocol.h / MWProtocol.h; MapService.CountryBalance.cs).
     public const ushort CS_WARCOUNTRYBALANCE_REQ = CS_MAP + 0x024C;
     public const ushort CS_WARCOUNTRYBALANCE_ACK = CS_MAP + 0x024D;  // dwCountD, dwCountC
+    public const ushort CS_MEETINGROOM_REQ = CS_MAP + 0x024E;        // bType (0 invite, 1 answer) · bValue · strName (MapService.MeetingRoom.cs)
+    public const ushort CS_MEETINGROOM_ACK = CS_MAP + 0x024F;        // bType · bResult (MEETING_RESULT) · strName
+    public const ushort MW_MEETINGROOM_REQ = MW_BASE + 0x0172;       // dwCharID · dwKey · bType · bResult · strName
+    public const ushort MW_MEETINGROOM_ACK = MW_BASE + 0x0173;       // dwCharID · dwKey · bType · bValue · strName
     public const ushort MW_WARCOUNTRYBALANCE_REQ = MW_BASE + 0x0170; // dwCharID, dwKey, dwCountD, dwCountC, bGap
     public const ushort MW_WARCOUNTRYBALANCE_ACK = MW_BASE + 0x0171;
     public const ushort MW_RECALCCOUNTRYBALANCE_ACK = MW_BASE + 0x021E; // bCountD, bCountC
@@ -992,6 +996,30 @@ public static class Msg
     public const ushort CS_ADDTOBRQUEUE_ACK = CS_MAP + 0x0383;           // bResult · dwTick
     public const ushort CS_VOTEFORBRMAP_REQ = CS_MAP + 0x0384;           // strMap · bMode
     public const ushort CS_CMTELEPORTBATTLEMODE_REQ = CS_MAP + 0x0500;   // bType (operators)
+
+    // ---- the security code (S7d, MapService.SecureCode.cs) ----
+    public const ushort CS_SC_CREATECODE_REQ = CS_MAP + 0x0300;          // strCode
+    public const ushort CS_SC_CREATECODE_ACK = CS_MAP + 0x0301;          // bResult
+    public const ushort CS_SC_CHANGECODE_REQ = CS_MAP + 0x0302;          // strOldCode · strNewCode
+    public const ushort CS_SC_CHANGECODE_ACK = CS_MAP + 0x0303;          // bResult · bTries
+    public const ushort CS_SC_DISABLECODE_REQ = CS_MAP + 0x0304;         // strCode
+    public const ushort CS_SC_DISABLECODE_ACK = CS_MAP + 0x0305;         // bResult · bTries
+    public const ushort CS_SC_ENABLECODE_REQ = CS_MAP + 0x0306;
+    public const ushort CS_SC_ENABLECODE_ACK = CS_MAP + 0x0307;          // bResult
+    public const ushort CS_SC_UNLOCK_REQ = CS_MAP + 0x0308;              // strCode
+    public const ushort CS_SC_UNLOCK_ACK = CS_MAP + 0x0309;              // bResult · bTries
+    public const ushort CS_SC_CHECKCODE_REQ = CS_MAP + 0x0310;           // strCode
+    public const ushort CS_SC_CHECKCODE_ACK = CS_MAP + 0x0311;           // bResult · bTries
+    public const ushort CS_SC_GETLOCKTIME_REQ = CS_MAP + 0x0312;
+    public const ushort CS_SC_GETLOCKTIME_ACK = CS_MAP + 0x0313;         // bHours · bMinutes
+
+    // ---- cloaks (S7e, MapService.Cloak.cs) ----
+    public const ushort CS_REGGUILDCLOAK_REQ = CS_MAP + 0x0217;          // bInvenID · bItemID · bReg
+    public const ushort CS_REGGUILDCLOAK_ACK = CS_MAP + 0x0218;          // bResult · bInvenID · bItemID · bReg
+    public const ushort CS_CUSTOMCLOAK_LIST_ACK = CS_MAP + 0x0395;       // wCount {wID · dDateCreate(INT64)}
+    public const ushort CS_CUSTOMCLOAK_CHANGE_ACK = CS_MAP + 0x0396;     // dwCharID · wID · bRet
+    public const ushort CS_CUSTOMCLOAK_LIST_REQ = CS_MAP + 0x0397;
+    public const ushort CS_CUSTOMCLOAK_CHANGE_REQ = CS_MAP + 0x0398;     // wID
     public const ushort MW_CREATESPOLECNIKMON_ACK = MW_BASE + 0x0190;
     public const ushort MW_CREATESPOLECNIKMON_REQ = MW_BASE + 0x0191;
     public const ushort MW_SPOLECNIKMONDEL_ACK = MW_BASE + 0x0192;
@@ -1030,6 +1058,12 @@ public static class Msg
     public const ushort MW_RESETCONNECTION_REQ = MW_BASE + 0x0040;
     public const ushort MW_RESETCONNECTION_ACK = MW_BASE + 0x0041;
     public const ushort MW_GETBLOOD_ACK = MW_BASE + 0x008A;   // HP/MP lifedrain (MTYPE_HI/MI) → world grants it to the attacker
+    public const ushort MW_GETBLOOD_REQ = MW_BASE + 0x0089;   // dwCharID · dwKey · dwAtkID · bAtkType · bBloodType · dwBlood (MapService.MiscLeftovers.cs)
+    public const ushort CS_RESETHOST_REQ = CS_MAP + 0x00E9;   // dwMonID · bChannel · wMapID — a no-op in the C++
+    public const ushort CS_OTHERSELF_REQ = CS_MAP + 0x0137;   // dwHostID · dwMonID
+    public const ushort CS_OTHERSELF_ACK = CS_MAP + 0x0138;   // the doppelganger's host: looks + gear
+    public const ushort CS_SMSSEND_REQ = CS_MAP + 0x0153;     // bInven · bItem · bType · strTarget · strMsg
+    public const ushort CS_SMSSEND_ACK = CS_MAP + 0x0154;     // bResult · bType · strTarget
     public const ushort MW_CONLIST_REQ = MW_BASE + 0x00BF;
     public const ushort MW_CONLIST_ACK = MW_BASE + 0x00C0;
     public const ushort MW_ENTERSOLOMAP_REQ = MW_BASE + 0x00C1;

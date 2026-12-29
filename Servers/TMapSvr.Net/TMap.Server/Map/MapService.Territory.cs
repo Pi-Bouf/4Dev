@@ -160,9 +160,9 @@ public sealed partial class MapService
     // ================================ peace zones ================================
 
     /// <summary>C++ <c>CheckPeaceZone</c> (TMapSvr.cpp:11602), the territory part: in a territory that cannot battle, or in the sky
-    /// garden's map out of its war. (Tournament lounge, arena and meeting room are not ported.)</summary>
+    /// garden's map out of its war, the arena and tournament between fights, and the meeting rooms.</summary>
     private bool CheckPeaceZone(Character ch)
-        => LocalOf(ch) is { CanBattle: false } || InArenaPeace(ch) || InTournamentPeace(ch)
+        => LocalOf(ch) is { CanBattle: false } || InArenaPeace(ch) || InTournamentPeace(ch) || IsMeetingRoom(ch.MapId, small: false)
            || _skyGardens.Any(g => g.Valid && g.Zone.MapId == ch.MapId && !g.CanBattle);
 
     /// <summary>The defender side (CSHandler.cpp:1683 / 20552): a hostile skill does not land on a player standing in a territory

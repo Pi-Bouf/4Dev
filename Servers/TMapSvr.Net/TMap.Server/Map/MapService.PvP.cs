@@ -32,7 +32,8 @@ public sealed partial class MapService
     /// doppelganger's fake hit). Either way <paramref name="ch"/> owns the kill.</summary>
     private void HitPlayer(ClientSession s, Character ch, uint hostId, uint attackId, byte attackType, SkillTemplate? tpl,
         byte level, ushort skillId, byte canSelect, ClientSession ts, Character target, uint actId, uint aniId,
-        float atkX, float atkY, float atkZ, float defX, float defY, float defZ, AttackerPower? power = null, bool forceMiss = false)
+        float atkX, float atkY, float atkZ, float defX, float defY, float defZ, AttackerPower? power = null, bool forceMiss = false,
+        bool mirrored = false)
     {
         if (target.Hp == 0 && tpl?.CanDefendAtDie() != true) return;                     // OS_DEAD && !CanDefendAtDie
 
@@ -41,7 +42,13 @@ public sealed partial class MapService
         if (power is null) ch.EnterBattle(NowMs, RecoverInit);
         target.EnterBattle(NowMs, RecoverInit);                                          // CTPlayer::Defend ChgMode(MT_BATTLE)
 
-        byte hitType = forceMiss ? HtMiss : IsGuildSkill(skillId) ? HtNormal : HitTypeVsPlayer(CombatRng, p.Crit, p.AttackLevel);   // a guild skill always hits (C++ GetAtkHitType)
+        byte hitType = forceMiss ? HtMiss : mirrored || IsGuildSkill(skillId) ? HtNormal : HitTypeVsPlayer(CombatRng, p.Crit, p.AttackLevel);   // a guild skill always hits (C++ GetAtkHitType)
+        if (!forceMiss && !mirrored && attackType == OtPc && MirrorTurns(target, attackId, attackType, tpl, hitType))
+        {   // the magic mirror: the attacker takes its own skill, from the mirror's holder (MapService.MiscLeftovers.cs)
+            HitPlayer(ts, target, target.CharId, target.CharId, OtPc, tpl, level, skillId, canSelect, s, ch, actId, aniId,
+                atkX, atkY, atkZ, defX, defY, defZ, p with { Country = target.Country, AidCountry = target.AidCountry }, mirrored: true);
+            return;
+        }
         uint maxHp = MaxHpFor(target), maxMp = MaxMpFor(target);
         var def = DamageTarget.Of(target, self: false, maxHp, maxMp, CombatRng, _templates, v => DistributeSkill(ts, target, v));
         var dmg = CalcDamage(p, def, tpl, level, hitType, isMagic, isLong);

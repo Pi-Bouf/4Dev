@@ -12,7 +12,7 @@ namespace TMap.Server.Map;
 /// decremented). Open/close broadcast to the 3×3 neighbors; the store flag also rides <c>CS_ENTER_ACK</c> so a
 /// late arrival sees the icon. The store auto-closes when the last offer sells out.
 ///
-/// <para><b>Deferred (documented, PORT_STATUS.md):</b> the account secure-code gate, the riding/transform open
+/// <para><b>Deferred (documented, PORT_STATUS.md):</b> the riding/transform open
 /// guards, and the movement-lock while storing; the <c>TSTORE_SKILL</c> (804) "storing" buff (visual — the buff
 /// engine no-ops an unknown skill DB-free); the faction/free-trade-zone (<c>GetWarCountry</c>) browse/buy gate;
 /// and the <b>credits</b> (PvP-point) alternate price path — a credits-priced offer can't be bought here

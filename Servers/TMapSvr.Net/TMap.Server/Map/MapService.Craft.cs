@@ -23,7 +23,7 @@ namespace TMap.Server.Map;
 /// C++ never loads it); refining with no material is refused (the C++ divides by zero).</para>
 ///
 /// <para>The NPC's discount and success bonus for its fort's guild or the heroes are MapService.Fort.cs'. <b>Not ported:</b>
-/// secure codes, PC-bang. (The event bonuses are in MapService.Events.cs.)</para>
+/// PC-bang. (The event bonuses are in MapService.Events.cs; the security-code lock in MapService.SecureCode.cs.)</para>
 /// </summary>
 public sealed partial class MapService
 {

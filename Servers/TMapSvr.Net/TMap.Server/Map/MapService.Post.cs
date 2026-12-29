@@ -16,7 +16,7 @@ namespace TMap.Server.Map;
 /// C++ charged first and refunded only the item); the item attached to a mail gets a new row id under the post
 /// instead of moving its old one, so the incremental inventory delete can never remove it; and a player can only
 /// take a mail's contents after the database has released them (the C++ ordered it the other way round on its
-/// single DB thread). <b>Not ported:</b> secure codes, tutorial and tournament gates, and the operator refund
+/// single DB thread). <b>Not ported:</b> tutorial and tournament gates (the security code is MapService.SecureCode.cs'), and the operator refund
 /// letter's localized text (a plain English title is used).</para>
 /// </summary>
 public sealed partial class MapService

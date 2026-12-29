@@ -57,6 +57,9 @@ public sealed class ClientSession
     /// transient; closed until the player opens one. Phase 40.</summary>
     public Store Store { get; } = new();
 
+    /// <summary>The player's recent chat lines (C++ <c>m_chatlog</c> / <c>m_vChatLog</c>), for the flood ban (MapService.Chat.cs).</summary>
+    public ChatFlood ChatLog { get; } = new();
+
     /// <summary>The (channel, map) grid this player is live in, or null before entry / after leaving
     /// (C++ <c>CTPlayer::m_pMAP</c>). Set by <see cref="MapState.EnterWorld"/>.</summary>
     public MapGrid? Grid { get; set; }

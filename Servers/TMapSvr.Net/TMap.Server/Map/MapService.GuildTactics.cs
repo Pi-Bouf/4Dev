@@ -20,8 +20,8 @@ namespace TMap.Server.Map;
 /// after the world took the money gives it back (<c>MW_GUILDMONEYRECOVER_ACK</c>).</item>
 /// </list>
 /// <para>The world's mails for a contract's end (<c>MW_WORLDPOSTSEND_REQ</c> <c>WPT_TACTICSKICK</c> / <c>WPT_TACTICSEND</c>) are
-/// in MapService.SmallRequests.cs; the mail texts come from <c>TSVRMSGCHART</c>. <b>Not ported:</b> the security-code lock,
-/// the UDP tactics log, the server's level cap on tower guards (<c>CSPGetLimitedLevel</c>), and guild skills
+/// in MapService.SmallRequests.cs; the mail texts come from <c>TSVRMSGCHART</c>. The security-code lock is MapService.SecureCode.cs'.
+/// <b>Not ported:</b> the UDP tactics log, the server's level cap on tower guards (<c>CSPGetLimitedLevel</c>), and guild skills
 /// (<c>CS_GUILDSKILLACTION_REQ</c> — their chart is empty in this database).</para>
 /// </summary>
 public sealed partial class MapService

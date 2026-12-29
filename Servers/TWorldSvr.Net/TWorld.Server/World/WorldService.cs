@@ -65,7 +65,7 @@ public sealed partial class WorldService
                 case Msg.MW_CHECKMAIN_ACK: OnMW_CHECKMAIN_ACK(session, r); break;
                 case Msg.MW_CLOSECHAR_ACK: OnMW_CLOSECHAR_ACK(session, r); break;
                 case Msg.MW_CHECKCONNECT_ACK: OnMW_CHECKCONNECT_ACK(session, packet); break;
-                case Msg.MW_CHAT_ACK: OnMW_CHAT_ACK(session, packet); break;
+                case Msg.MW_CHAT_ACK: OnMW_CHAT_ACK(session, r); break;
                 case Msg.CT_CTRLSVR_REQ: _state.ControlServer = session; _log.LogInformation("Control server registered."); break;
 
                 // --- Phase 2: guild ---
@@ -185,6 +185,10 @@ public sealed partial class WorldService
             w.WriteByte(ev.Id); w.WriteUInt16(ev.Value); ev.WriteTo(w);
             session.Send(w.ToArray());
         }
+
+        // … and the cash-shop sales running (SSHandler.cpp:666).
+        foreach (var (index, sale) in _state.CashItemSales)
+            session.Send(BuildCashItemSaleReq(index, sale.Value, sale.Items));
     }
 
     private void OnMW_ADDCHAR_ACK(ServerSession session, PacketReader r)
@@ -277,6 +281,7 @@ public sealed partial class WorldService
         }
 
         if (!string.IsNullOrEmpty(name)) _state.CharactersByName[name] = ch;
+        CheckChatBan(ch);
 
         byte duty = 0, peer = 0, camp = 0; ushort castle = 0;
         var guild = _state.FindGuildByChar(charId);
@@ -468,11 +473,6 @@ public sealed partial class WorldService
         var ch = _state.FindChar(charId, key);
         if (ch is null) { SendDelChar(session, charId, key, true, false); return; }
         CloseChar(ch);
-    }
-
-    private void OnMW_CHAT_ACK(ServerSession session, byte[] packet)
-    {
-        foreach (var s in _state.Servers.Values) s.Conn.Send(packet);
     }
 
     // ===== Phase 2: guild handlers =====

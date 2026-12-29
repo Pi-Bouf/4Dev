@@ -136,6 +136,34 @@ public sealed class RankDatabase
             SqlProc.In("@say", SqlDbType.VarChar, row.Say, 128),
             SqlProc.In("@guild", SqlDbType.VarChar, row.Guild, 64));
 
+    /// <summary>TInitMonthPvPoint (C++ CSPInitMonthPvPoint): the month's PvP points cleared (with TMonthRankReward for the all-time
+    /// leader). Returns the all-time leader when it is a new one (the proc returns 1), else null.</summary>
+    public async Task<MonthRankRow?> InitMonthPvPointAsync(byte month, uint topTotalPoint, CancellationToken ct = default)
+    {
+        await using var c = await OpenAsync(ct);
+        var ret = SqlProc.Ret();
+        SqlParameter Out(string n, SqlDbType t, int size = 0) => SqlProc.Out(n, t, size);
+        var o = new[]
+        {
+            Out("@dwCharID", SqlDbType.Int), Out("@szName", SqlDbType.VarChar, 50), Out("@dwTotalPoint", SqlDbType.Int),
+            Out("@dwMonthPoint", SqlDbType.Int), Out("@wMonthWin", SqlDbType.SmallInt), Out("@wMonthLose", SqlDbType.SmallInt),
+            Out("@dwTotalWin", SqlDbType.Int), Out("@dwTotalLose", SqlDbType.Int), Out("@bCountry", SqlDbType.TinyInt),
+            Out("@bLevel", SqlDbType.TinyInt), Out("@bClass", SqlDbType.TinyInt), Out("@bRace", SqlDbType.TinyInt),
+            Out("@bSex", SqlDbType.TinyInt), Out("@bHair", SqlDbType.TinyInt), Out("@bFace", SqlDbType.TinyInt),
+            Out("@szGuild", SqlDbType.VarChar, 50),
+        };
+        var args = new List<SqlParameter>
+        {
+            SqlProc.In("@bMonth", SqlDbType.TinyInt, month), SqlProc.In("@dwMTotalPoint", SqlDbType.Int, unchecked((int)topTotalPoint)),
+        };
+        args.AddRange(o);
+        await SqlProc.ExecAsync(c, "TInitMonthPvPoint", ret, args, ct);
+        if (ret.AsInt() == 0) return null;
+        return new MonthRankRow(0, o[0].AsUInt(), o[1].AsString(), o[2].AsUInt(), o[3].AsUInt(), (ushort)o[4].AsUInt(), (ushort)o[5].AsUInt(),
+            o[6].AsUInt(), o[7].AsUInt(), o[8].AsByte(), o[9].AsByte(), o[10].AsByte(), o[11].AsByte(), o[12].AsByte(), o[13].AsByte(),
+            o[14].AsByte(), "", o[15].AsString());
+    }
+
     private async Task ExecNoRet(string proc, CancellationToken ct, params SqlParameter[] args)
     {
         await using var c = await OpenAsync(ct);

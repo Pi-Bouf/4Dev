@@ -207,6 +207,34 @@ and the gift log are put back and the map restarted again — so don't run it wh
 must still be there 40 s on, leave at the AI chart's 45 s (its loot with it), and the slot's monster must be back one spawn
 delay (1 s) later. A's position is put back. No server restart. 5 checks, about a minute.
 
+## Scenario: securecode (the security code and custom cloaks)
+
+`--Bot:Scenario=securecode` (A) makes A a security code, saved for the account. After a relog the character info says made and
+locked, and moving an item is refused (the client is asked the code); a wrong code counts a try, the right one unlocks and the
+item moves again; the code is checked, switched off and on. A's account is given a custom cloak look, which A's list shows.
+Afterwards A's code and the look are removed. No server restart.
+
+## Scenario: meetingroom (the small conference rooms)
+
+`--Bot:Scenario=meetingroom` (A and B) puts both in the conference hall (map 0, by NPC 26179) and gives A an entry ticket. A goes
+through the first room's portal (map 1101) and is its chief; B is refused the taken room. A invites B, B accepts and is moved
+into the room by the world. A leaves for the hall: the room is closed, B is sent to the hall too, and the room is free again.
+Positions, the ticket and the last portal are put back. No server restart. 8 checks.
+
+## Scenario: sms (SMS letters)
+
+`--Bot:Scenario=sms` (A and B) gives A two "Written Request" letters (item 8301). A sends B a message: it is queued for B's
+account (`TSaveSMS` → `TGLOBAL_GSP.TSMSTABLE`) and a letter is used. A sends one to a name nobody has: refused (`SMS_NOTARGET`)
+and the letter comes back. Afterwards the letters and the queued rows are removed.
+
+## Scenario: chat (chat through the map and the world)
+
+`--Bot:Scenario=chat` (A, B and C, `--Bot:Account3`) makes C an enemy (its kingdom set to 0 while offline, put back after). A's
+nearby line reaches B, not C; A's map line goes through the world and back to A and B, not C; A's whisper reaches B and A's echo
+carries B's name; a whisper to C is dropped; A and B make a party and A's party line reaches B through the world, not C; a
+whisper to "Administrator" with no operator online answers with an operator line from no one (run it while no operator plays);
+A's trade with C is refused (`DEALITEM_CANTDEAL`), with B it is asked. No server restart. 17 checks.
+
 ## Scenario: stress (hundreds of bots)
 
 `--Bot:Scenario=stress` runs `StressCount` bots in one process, each on its own thread and account

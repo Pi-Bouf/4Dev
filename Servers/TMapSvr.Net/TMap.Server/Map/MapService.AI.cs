@@ -152,6 +152,12 @@ public sealed partial class MapService
         // CalcDamage, so it can never become a block). A successful roll returns the shield's defence power,
         // which is ADDED to normal defence (additive reduction — the 5/7 floor still holds) and flags HT_BLOCK.
         byte hitType = HitTypeVsPlayer(CombatRng, mon.GetCritProb(), mon.GetAttackLevel());
+        if (_templates.Skills.TryGetValue(skillId, out var turned) && MirrorTurns(target, mon.Id, Monster.OtMon, turned, hitType))
+        {   // the magic mirror: the monster takes its own skill, from the mirror's holder (MapService.MiscLeftovers.cs)
+            HitMonster(target, MonsterPower(mon, target), target.CharId, OtPc, target.CharId, turned, skillLevel, e.CanSelect, mon,
+                actId, aniId, skillId, forceMiss: false, triple: false, atkX, atkY, atkZ, defX, defY, defZ, forceHit: true);
+            return;
+        }
         uint shieldDp = hitType == HtMiss ? 0u : StatEngine.ShieldBlockDp(target, CombatRng, _templates); // physical melee
         uint dp = StatEngine.DefendPower(target, _templates) + shieldDp;
         int a = Math.Max((int)(mon.GetMinAp() - dp), 5);          // C++ CalcDamage floors (min 5 / max 7)
@@ -168,6 +174,8 @@ public sealed partial class MapService
         uint dmg = (uint)Math.Min((int)baseDmg, (int)target.Hp); // clamp to remaining HP
         if (hitType != HtMiss) target.Hp -= dmg;
         if (dmg != 0 && target.Hp != 0 && _state.FindByChar(target.CharId) is { } hurt) CheckSoulHp(hurt, target);   // C++ OnDamage
+        if (hitType != HtMiss && turned is not null)                                            // a drain skill heals the monster (PerformSkill)
+            SendLifeDrain(turned, skillLevel, mon.Id, Monster.OtMon, hostId, new DamageResult((int)dmg, 0, new()));
         // C++ Defend: the monster's hostile skill, hit or miss, ends the player's buffs that stop on being hit.
         if (_templates.Skills.TryGetValue(skillId, out var hostile) && hostile.IsNegative && _state.FindByChar(target.CharId) is { } hit)
             EraseBuffByDefend(target.MaintainSkills, hostile, i => EraseMaintainPlayer(hit, target, i));

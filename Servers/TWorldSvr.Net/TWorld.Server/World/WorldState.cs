@@ -117,6 +117,10 @@ public sealed class WorldState
     /// ids via CSPCMGiftAdd.</summary>
     public ushort CmGiftSeq { get; set; }
 
+    /// <summary>The operators' character ids (C++ <c>m_vTOPERATOR</c>, <c>TOPERATORTABLE</c> at startup): whispers to the
+    /// operator's name reach the ones of the speaker's kingdom.</summary>
+    public List<uint> Operators { get; } = new();
+
     /// <summary>Active cash-item sale events keyed by index (m_mapTCashItemSale), pushed by CT_CASHITEMSALE.</summary>
     public Dictionary<uint, CashItemSaleEvent> CashItemSales { get; } = new();
 
