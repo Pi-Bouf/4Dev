@@ -78,6 +78,9 @@ CTachyonHUGEMAP::CTachyonHUGEMAP()
 	m_pTILETEX = NULL;
 	m_pGEOTEX = NULL;
 
+	m_dwUnitGEN = 1;
+	m_dwTexGEN = 0;
+
 	m_pINDEXBUF = NULL;
 	m_pINDEX = NULL;
 	m_pENABLE = NULL;
@@ -294,6 +297,7 @@ void CTachyonHUGEMAP::Release()
 		m_pTILETEX->Release();
 		m_pTILETEX = NULL;
 	}
+	m_dwUnitGEN++;
 
 	if(m_pGEOTEX)
 	{
@@ -426,6 +430,12 @@ void CTachyonHUGEMAP::ResetTEX( LPTRENDERDEVICE pDevice,
 		(m_nCellX + 3) * m_nUnitLength / m_nCellCount,
 		(m_nCellZ + 3) * m_nUnitLength / m_nCellCount);
 
+	int vKEY[4] = { m_nCellX, m_nCellZ, m_nUnitX, m_nUnitZ };
+	BYTE bCOPY = m_dwTexGEN != m_dwUnitGEN || memcmp( vKEY, m_vTexKEY, sizeof(vKEY)) ? TRUE : FALSE;
+
+	m_dwTexGEN = m_dwUnitGEN;
+	memcpy( m_vTexKEY, vKEY, sizeof(vKEY));
+
 	m_pTILETEX->GetSurfaceLevel( 0, &pTTILE);
 	m_pGEOTEX->GetSurfaceLevel( 0, &pTIMG);
 
@@ -455,6 +465,8 @@ void CTachyonHUGEMAP::ResetTEX( LPTRENDERDEVICE pDevice,
 				vTDEST.MulDiv( m_nTextureSize, m_nUnitLength);
 				vTSRC.MulDiv( m_nTextureSize, m_nUnitLength);
 
+				if(bCOPY)
+				{
 				D3DXLoadSurfaceFromSurface(
 					pTTILE,
 					NULL,
@@ -474,6 +486,7 @@ void CTachyonHUGEMAP::ResetTEX( LPTRENDERDEVICE pDevice,
 					&vTSRC,
 					D3DX_FILTER_NONE,
 					NULL);
+				}
 				vUNIT.push_back(i);
 			}
 		}
@@ -984,7 +997,10 @@ void CTachyonHUGEMAP::ResetVB32( CD3DDevice *pDevice,
 	{
 		int nCount = m_nUnitLength / m_nCellCount;
 
-		VECTORBLOCK vBLEND[TILE_MAX];
+		// kept between rebuilds so their storage is reused (the rebuild runs every time the
+		// camera turns 30 degrees)
+		static VECTORBLOCK vBLEND[TILE_MAX];
+		static VECTORDWORD vPOINT;
 		DWORD vSTART[TILE_MAX];
 		DWORD vINDEX[TILE_MAX];
 
@@ -1115,7 +1131,6 @@ void CTachyonHUGEMAP::ResetVB32( CD3DDevice *pDevice,
 
 			if( nWIDTH > 1 || bREGION != BLANK_REGION )
 			{
-				VECTORDWORD vPOINT;
 				vPOINT.clear();
 
 				for( int j=0; j<INT(pRECT->m_vPOINT.size()); j++)
@@ -1144,7 +1159,6 @@ void CTachyonHUGEMAP::ResetVB32( CD3DDevice *pDevice,
 			{
 				LPBLOCK pRECT = vBLEND[i][j];
 
-				VECTORDWORD vPOINT;
 				vPOINT.clear();
 
 				for( int k=0; k<INT(pRECT->m_vPOINT.size()); k++)
@@ -2738,6 +2752,7 @@ void CTachyonHUGEMAP::ReleaseUNIT( CTachyonEXTMAP *pUNIT)
 		pUNIT->m_vSHADOWTEX.pop_back();
 	}
 
+	m_dwUnitGEN++;
 	if(pUNIT->m_pTILETEX)
 	{
 		pUNIT->m_pTILETEX->Release();

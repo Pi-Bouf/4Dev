@@ -34,9 +34,11 @@ public:
 	virtual void OnLButtonDown( UINT nFlags, CPoint pt);
 	virtual void OnMouseMove( UINT nFlags, CPoint pt);
 	virtual void ShowComponent( BOOL bVisible = TRUE);
+	virtual HRESULT Render( DWORD dwTickCount);
 
 public:
 	void UpdateUI( CD3DDevice *pDevice);
+	void SyncRange();
 
 public:
 	CTSystemSettingFrame(TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc, CD3DDevice *pDevice);

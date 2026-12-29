@@ -12,6 +12,11 @@ struct tagOBJINST
 	DWORD m_dwCurCLK;
 	DWORD m_dwCurACT;
 
+	// The instance of m_dwCurACT, kept from the last lookup (set back to NULL when an
+	// action instance is deleted)
+	LPACTINST m_pCurAI;
+	DWORD m_dwCurAI;
+
 	tagOBJINST()
 	{
 		m_mapATTR.clear();
@@ -21,8 +26,22 @@ struct tagOBJINST
 
 		m_dwCurCLK = 0;
 		m_dwCurACT = 0;
+		m_pCurAI = NULL;
+		m_dwCurAI = 0;
 		m_pOBJ = NULL;
 	};
+
+	LPACTINST GetCurAI()
+	{
+		if( m_pCurAI && m_dwCurAI == m_dwCurACT )
+			return m_pCurAI;
+
+		MAPACTINST::iterator itAI = m_mapACT.find(m_dwCurACT);
+		m_pCurAI = itAI != m_mapACT.end() ? (*itAI).second : NULL;
+		m_dwCurAI = m_dwCurACT;
+
+		return m_pCurAI;
+	}
 
 	~tagOBJINST()
 	{
@@ -170,6 +189,12 @@ public:
 
 protected:
 	virtual void ApplyMatrix( CD3DDevice *pDevice);
+
+	// Bone cache of ApplyMatrix: TRUE when m_pBone can be kept for these animation inputs
+	// (the bones are moved along with the object when only its position changed)
+	BYTE ReuseBones( LPVOID pKEY, FLOAT fTIME, LPVOID pSUBKEY, FLOAT fSUBTIME, BYTE bBlend, int nBones);
+	void KeepBones( LPVOID pKEY, FLOAT fTIME, LPVOID pSUBKEY, FLOAT fSUBTIME, BYTE bBlend);
+	void SetBoneDist( CD3DCamera *pCamera);
 	virtual void ApplyTexture(
 		CD3DDevice *pDevice,
 		LPOBJTEX pTEX,
@@ -192,6 +217,13 @@ public:
 	LPTPIVOT m_pPivot;
 	LPD3DXMATRIX m_pBlend;
 	LPD3DXMATRIX m_pBone;
+
+	D3DXMATRIX m_vBoneWORLD;
+	LONGLONG m_llBoneTICK;
+	LPVOID m_pBoneKEY[2];
+	FLOAT m_fBoneTIME[2];
+	FLOAT m_fBoneDIST;
+	BYTE m_bBoneVALID;
 
 	D3DXMATRIX m_vPosition;
 	D3DXMATRIX m_vWorld;

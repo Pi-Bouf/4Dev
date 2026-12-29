@@ -198,6 +198,11 @@ public:
 	int m_nCellX;
 	int m_nCellZ;
 
+	// ResetTEX copies the units' tile and geo textures only when the loaded cells change
+	DWORD m_dwUnitGEN;
+	DWORD m_dwTexGEN;
+	int m_vTexKEY[4];
+
 public:
 	IPOINT m_vCENTER;
 	IPOINT m_vPIVOT;

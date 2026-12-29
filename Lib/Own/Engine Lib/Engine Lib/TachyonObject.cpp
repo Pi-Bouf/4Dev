@@ -120,6 +120,7 @@ void tagOBJINST::Release()
 
 	m_dwCurCLK = 0;
 	m_dwCurACT = 0;
+	m_pCurAI = NULL;
 	m_pOBJ = NULL;
 };
 
@@ -129,6 +130,9 @@ CTachyonObject::CTachyonObject()
 	m_pPivot(NULL),
 	m_pBlend(NULL),
 	m_pBone(NULL),
+	m_llBoneTICK(0),
+	m_fBoneDIST(0.0f),
+	m_bBoneVALID(FALSE),
 	m_bUseSHADER(FALSE),
 	m_bZEnable(TRUE),
 	m_bZWrite(TRUE),
@@ -509,6 +513,7 @@ void CTachyonObject::InitOBJ( LPOBJECT pOBJ)
 			m_pPivot = new TPIVOT[pOBJ->m_bPivotCount];
 			m_pBlend = new D3DXMATRIX[pOBJ->m_bPivotCount];
 			m_pBone = new D3DXMATRIX[pOBJ->m_bPivotCount];
+			m_bBoneVALID = FALSE;
 
 			for( BYTE i=0; i<pOBJ->m_bPivotCount; i++)
 			{
@@ -797,6 +802,9 @@ void CTachyonObject::SetAction( DWORD dwAction,
 
 		if( itAI != m_OBJ.m_mapACT.end() )
 		{
+			if( m_OBJ.m_pCurAI == (*itAI).second )
+				m_OBJ.m_pCurAI = NULL;
+
 			delete (*itAI).second;
 			m_OBJ.m_mapACT.erase(itAI);
 		}
@@ -956,12 +964,8 @@ void CTachyonObject::ResetOBJ( CD3DDevice *pDevice)
 
 LPANI CTachyonObject::GetCurANI()
 {
-	MAPACTINST::iterator itAI = m_OBJ.m_mapACT.find(m_OBJ.m_dwCurACT);
-
-	if( itAI != m_OBJ.m_mapACT.end() )
-		return (*itAI).second->m_pANI;
-
-	return NULL;
+	LPACTINST pAI = m_OBJ.GetCurAI();
+	return pAI ? pAI->m_pANI : NULL;
 }
 
 void CTachyonObject::CalcFrame( BOOL bUpdate)
@@ -1267,6 +1271,83 @@ LPD3DXMATRIX CTachyonObject::GetMeshMatrix()
 	return NULL;
 }
 
+// Distance to the camera, for the bone refresh rate of ApplyMatrix
+void CTachyonObject::SetBoneDist( CD3DCamera *pCamera)
+{
+	if(!pCamera)
+	{
+		m_fBoneDIST = 0.0f;
+		return;
+	}
+
+	D3DXVECTOR3 vDIST(
+		m_vPosition._41 - pCamera->m_vPosition.x,
+		m_vPosition._42 - pCamera->m_vPosition.y,
+		m_vPosition._43 - pCamera->m_vPosition.z);
+
+	m_fBoneDIST = D3DXVec3Length(&vDIST);
+}
+
+// Bones are evaluated again for a new animation or time, but far from the camera only every
+// 33 ms (beyond 32 units) or 66 ms (beyond 64 units): an object far away animates at 30 or
+// 15 frames a second. Between two evaluations the bones follow the object's position.
+BYTE CTachyonObject::ReuseBones( LPVOID pKEY, FLOAT fTIME, LPVOID pSUBKEY, FLOAT fSUBTIME, BYTE bBlend, int nBones)
+{
+	static LONGLONG s_llFREQ = 0;
+
+	if( bBlend || !m_bBoneVALID || !m_pBone ||
+		m_pBoneKEY[0] != pKEY || m_pBoneKEY[1] != pSUBKEY )
+		return FALSE;
+
+	// Near the camera the bones are only kept within the same frame (a second pass, the
+	// silhouette) and only for the same animation time (pivots may change between frames)
+	BYTE bNEAR = m_fBoneDIST < 32.0f;
+
+	if( bNEAR && (m_fBoneTIME[0] != fTIME || m_fBoneTIME[1] != fSUBTIME) )
+		return FALSE;
+
+	if(!s_llFREQ)
+	{
+		LARGE_INTEGER vFREQ;
+		QueryPerformanceFrequency(&vFREQ);
+		s_llFREQ = vFREQ.QuadPart;
+	}
+
+	LARGE_INTEGER vNOW;
+	QueryPerformanceCounter(&vNOW);
+
+	LONGLONG llMAX = s_llFREQ * (bNEAR ? 2 : m_fBoneDIST < 64.0f ? 33 : 66) / 1000;
+	if( vNOW.QuadPart - m_llBoneTICK >= llMAX )
+		return FALSE;
+
+	if(memcmp( &m_vBoneWORLD, &m_vPosition, sizeof(D3DXMATRIX)))
+	{
+		// Every bone ends with the object's world matrix: swap the old one for the new one
+		D3DXMATRIX vMOVE = CTMath::Inverse(&m_vBoneWORLD) * m_vPosition;
+
+		for( int i=0; i<nBones; i++)
+			m_pBone[i] *= vMOVE;
+
+		m_vBoneWORLD = m_vPosition;
+	}
+
+	return TRUE;
+}
+
+void CTachyonObject::KeepBones( LPVOID pKEY, FLOAT fTIME, LPVOID pSUBKEY, FLOAT fSUBTIME, BYTE bBlend)
+{
+	m_bBoneVALID = !bBlend;
+	m_pBoneKEY[0] = pKEY;
+	m_pBoneKEY[1] = pSUBKEY;
+	m_fBoneTIME[0] = fTIME;
+	m_fBoneTIME[1] = fSUBTIME;
+	m_vBoneWORLD = m_vPosition;
+
+	LARGE_INTEGER vNOW;
+	QueryPerformanceCounter(&vNOW);
+	m_llBoneTICK = vNOW.QuadPart;
+}
+
 void CTachyonObject::ApplyMatrix(CD3DDevice *pDevice)
 {
 	static FLOAT vWORLD[4 * 3 * MAX_PIVOT + 4];
@@ -1284,14 +1365,19 @@ void CTachyonObject::ApplyMatrix(CD3DDevice *pDevice)
 
 			LPD3DXMATRIX pInit = GetMeshMatrix();
 
-			pDATA->m_pAni->GetFrameMatrix(
-				m_pBone,
-				bBlend ? m_pBlend : NULL,
-				bBlend ? m_pBlendKEY : NULL,
-				m_pPivot,
-				m_vPosition, 0,
-				pANI->m_pANI->m_fLocalTime,
-				fBlendTime);
+			if(!ReuseBones( pDATA, pANI->m_pANI->m_fLocalTime, NULL, 0.0f, bBlend, pDATA->m_pAni->GetNodeCount() + 1))
+			{
+				pDATA->m_pAni->GetFrameMatrix(
+					m_pBone,
+					bBlend ? m_pBlend : NULL,
+					bBlend ? m_pBlendKEY : NULL,
+					m_pPivot,
+					m_vPosition, 0,
+					pANI->m_pANI->m_fLocalTime,
+					fBlendTime);
+
+				KeepBones( pDATA, pANI->m_pANI->m_fLocalTime, NULL, 0.0f, bBlend);
+			}
 
 			if (m_bUseSHADER)
 			{
@@ -1474,6 +1560,7 @@ void CTachyonObject::RenderSILHOUETTE( CD3DDevice *pDevice, CD3DCamera *pCamera,
 
 	pDevice->m_pDevice->SetTextureStageState( 1, D3DTSS_COLOROP, D3DTOP_DISABLE );
 
+	SetBoneDist(pCamera);
 	ApplyMatrix(pDevice);
 
 	// ----- GPU skinning per-object setup for the silhouette (bones filled once;
@@ -1761,6 +1848,7 @@ void CTachyonObject::Render(CD3DDevice *pDevice, CD3DCamera *pCamera, BYTE bNoBl
 	pDevice->m_pDevice->SetRenderState( D3DRS_ALPHABLENDENABLE, TRUE);
 	pDevice->m_pDevice->SetRenderState( D3DRS_NORMALIZENORMALS, TRUE);
 
+	SetBoneDist(pCamera);
 	ApplyMatrix(pDevice);
 
 	// ----- GPU skinning per-object setup -----

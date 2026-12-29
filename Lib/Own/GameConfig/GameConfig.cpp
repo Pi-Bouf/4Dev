@@ -315,6 +315,7 @@ static const TConfigDefaultStr s_DefaultStrs[] =
 	{ _T("Settings"), _T("Renderer"),      _T("BGFX")  },  // BGFX or D3D9
 	{ _T("Settings"), _T("BGFXRenderer"),  _T("Auto")  },  // Auto, D3D11, D3D12, Vulkan or OpenGL
 	{ _T("Settings"), _T("OBJRange"),      _T("1.0")   },
+	{ _T("Settings"), _T("ViewRange"),     _T("1.0")   },  // 1 to 2.5: fog, object ranges and object cells x this
 	{ _T("Settings"), _T("GroupMonNamesNear"),  _T("20.0") },
 	{ _T("Settings"), _T("GroupMonNamesRatio"), _T("0.5")  },
 	{ _T("Settings"), _T("Font"),          _T("")      },

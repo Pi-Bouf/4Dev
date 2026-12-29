@@ -32,6 +32,7 @@ LPTEXTURESET CTClientMAP::m_pTCMDALARM = NULL;
 LPTEXTURESET CTClientMAP::m_pTSiegeGodBall = NULL;
 LPTEXTURESET CTClientMAP::m_pTGodTower[3] = {NULL};
 
+int CTClientMAP::m_nTDrawWidth = TDRAWCELL_FULLWIDTH;
 FLOAT CTClientMAP::m_fMoveBound = 0.58f;
 FLOAT CTClientMAP::m_fGravity = 20.0f;
 
@@ -49,6 +50,7 @@ CTClientMAP::CTClientMAP()
 
 	m_pTLOADJOINT = NULL;
 	m_pMAP = NULL;
+	m_bTCELLRESET = FALSE;
 
 	m_nUnitCellX = -2;
 	m_nUnitCellZ = -2;
@@ -78,7 +80,7 @@ CTClientMAP::CTClientMAP()
 		m_vUNIT[i] = FALSE;
 	}
 
-	for(auto i=0; i<TDRAWCELL_COUNT; i++)
+	for(auto i=0; i<TDRAWCELL_MAXCOUNT; i++)
 	{
 		m_vTOBJ[i].m_vTOBJ.clear();
 		m_vTNPC[i].m_vTOBJ.clear();
@@ -91,6 +93,7 @@ CTClientMAP::CTClientMAP()
 
 		m_vTCELL[i] = 0xFFFF;
 		m_vLOCK[i] = FALSE;
+		m_vFULL[i] = FALSE;
 	}
 
 	m_vNEWQUESTOBJ.clear();
@@ -137,7 +140,7 @@ CTClientMAP::~CTClientMAP()
 		m_vUNIT[i] = FALSE;
 	}
 
-	for(auto i=0; i<TDRAWCELL_COUNT; i++)
+	for(auto i=0; i<TDRAWCELL_MAXCOUNT; i++)
 	{
 		while(!m_vTOBJ[i].m_vTOBJ.empty())
 		{
@@ -195,7 +198,7 @@ void CTClientMAP::ReleaseMAP()
 		m_vDRAWOBJ[i].clear();
 	}
 
-	for(auto i=0; i<TDRAWCELL_COUNT; i++)
+	for(auto i=0; i<TDRAWCELL_MAXCOUNT; i++)
 	{
 		ClearMAPOBJ(
 			&m_vTOBJ[i],
@@ -205,6 +208,7 @@ void CTClientMAP::ReleaseMAP()
 
 		m_vTCELL[i] = 0xFFFF;
 		m_vLOCK[i] = FALSE;
+		m_vFULL[i] = FALSE;
 	}
 
 	if(m_pMAP)
@@ -978,12 +982,14 @@ void CTClientMAP::LoadMAPOBJ( CD3DDevice *pDevice,
 							  LPTOBJBLOCK pTOBJ,
 							  LPTOBJBLOCK pTNPC,
 							  LPTSFXBLOCK pTSFX,
-							  LPTSNDBLOCK pTSND)
+							  LPTSNDBLOCK pTSND,
+							  BYTE bTOBJ,
+							  BYTE bTFULL)
 {
 	FLOAT fUnitLength = FLOAT(m_pMAP->m_nUnitLength * m_pMAP->m_nTileLength);
 	MAPMAPOBJ::iterator itTOBJ;
 	
-	if (!CTClientGame::IsInBRMap() || (CTClientGame::IsInBRMap() && (m_wMapID < 700 || m_wMapID > 712)))
+	if (bTFULL && (!CTClientGame::IsInBRMap() || (CTClientGame::IsInBRMap() && (m_wMapID < 700 || m_wMapID > 712))))
 	{
 	for( int i=0; i<INT(pTMAPNPC->size()); i++)
 
@@ -1070,6 +1076,7 @@ void CTClientMAP::LoadMAPOBJ( CD3DDevice *pDevice,
 	}
 	}
 
+	if(bTOBJ)
 	for( itTOBJ = pTMAPOBJ->begin(); itTOBJ != pTMAPOBJ->end(); itTOBJ++)
 	{
 		if( pTOBJ->m_wCount >= WORD(pTOBJ->m_vTOBJ.size()) )
@@ -1102,6 +1109,9 @@ void CTClientMAP::LoadMAPOBJ( CD3DDevice *pDevice,
 		if( pINST->m_bCollisionType == TCOLLISION_POLY )
 			pINST->InitCollision();
 	}
+
+	if(!bTFULL)
+		return;
 
 	for(int i=0; i<INT(pTMAPSFX->size()); i++)
 	{
@@ -1172,10 +1182,20 @@ void CTClientMAP::LoadMAPOBJ( CD3DDevice *pDevice,
 void CTClientMAP::ClearMAPOBJ( LPTOBJBLOCK pTOBJ,
 							   LPTOBJBLOCK pTNPC,
 							   LPTSFXBLOCK pTSFX,
-							   LPTSNDBLOCK pTSND)
+							   LPTSNDBLOCK pTSND,
+							   BYTE bTOBJ,
+							   BYTE bTFULL)
 {
-	for( WORD i=0; i<pTOBJ->m_wCount; i++)
-		pTOBJ->m_vTOBJ[i]->Release();
+	if(bTOBJ)
+	{
+		for( WORD i=0; i<pTOBJ->m_wCount; i++)
+			pTOBJ->m_vTOBJ[i]->Release();
+
+		pTOBJ->m_wCount = 0;
+	}
+
+	if(!bTFULL)
+		return;
 
 	for(auto i=0; i<pTNPC->m_wCount; i++)
 	{
@@ -1212,7 +1232,6 @@ void CTClientMAP::ClearMAPOBJ( LPTOBJBLOCK pTOBJ,
 		pTSND->m_vTSND[i]->m_pSND = NULL;
 	}
 
-	pTOBJ->m_wCount = 0;
 	pTNPC->m_wCount = 0;
 	pTSFX->m_wCount = 0;
 	pTSND->m_wCount = 0;
@@ -1227,21 +1246,24 @@ void CTClientMAP::CheckMAPOBJ( CD3DDevice *pDevice,
 
 	if( nTCellX != m_nTCellX ||
 		nTCellZ != m_nTCellZ ||
-		bUPDATE )
+		bUPDATE || m_bTCELLRESET )
 	{
+		m_bTCELLRESET = FALSE;
 		FLOAT fUnitLength = FLOAT(m_pMAP->m_nUnitLength * m_pMAP->m_nTileLength);
 
 		if( nTCellX != m_nTCellX ||
 			nTCellZ != m_nTCellZ )
 		{
-			WORD vTCELL[TDRAWCELL_COUNT];
+			WORD vTCELL[TDRAWCELL_MAXCOUNT];
 
 			for( WORD i=0; i<TDRAWCELL_COUNT; i++)
 			{
 				vTCELL[i] = m_vTCELL[i];
 				m_vTCELL[i] = 0xFFFF;
-				m_vLOCK[i] = FALSE;
 			}
+
+			for( WORD i=0; i<TDRAWCELL_MAXCOUNT; i++)
+				m_vLOCK[i] = FALSE;
 
 			for(auto i=0; i<TDRAWCELL_COUNT; i++)
 				if( vTCELL[i] != 0xFFFF )
@@ -1257,6 +1279,8 @@ void CTClientMAP::CheckMAPOBJ( CD3DDevice *pDevice,
 							&m_vTNPC[vTCELL[i]],
 							&m_vTSFX[vTCELL[i]],
 							&m_vTSND[vTCELL[i]]);
+
+						m_vFULL[vTCELL[i]] = FALSE;
 					}
 					else
 					{
@@ -1283,24 +1307,25 @@ void CTClientMAP::CheckMAPOBJ( CD3DDevice *pDevice,
 				nUnitZ >= 0 && nUnitZ < 3 )
 			{
 				BYTE bIndex = nUnitZ * 3 + nUnitX;
+				BYTE bTFULL = IsFullTCELL(i);
+
+				FLOAT fLocalX = fPosX - FLOAT(nUnitX + m_pMAP->m_nUnitX) * fUnitLength;
+				FLOAT fLocalZ = fPosZ - FLOAT(nUnitZ + m_pMAP->m_nUnitZ) * fUnitLength;
+
+				int nLocalX = INT(fLocalX / TOBJCELL_LENGTH);
+				int nLocalZ = INT(fLocalZ / TOBJCELL_LENGTH);
+				int nIndex = nLocalZ * TOBJCELL_WIDTH + nLocalX;
 
 				if( m_vTCELL[i] == 0xFFFF && m_pMAP->m_pUNIT[bIndex] && IsValidLoadUNIT( m_pTLOADJOINT, INT(bIndex)) )
 				{
-					FLOAT fLocalX = fPosX - FLOAT(nUnitX + m_pMAP->m_nUnitX) * fUnitLength;
-					FLOAT fLocalZ = fPosZ - FLOAT(nUnitZ + m_pMAP->m_nUnitZ) * fUnitLength;
-
-					int nLocalX = INT(fLocalX / TOBJCELL_LENGTH);
-					int nLocalZ = INT(fLocalZ / TOBJCELL_LENGTH);
-
 					if( 0 <= nLocalX && nLocalX < TOBJCELL_WIDTH &&
 						0 <= nLocalZ && nLocalZ < TOBJCELL_WIDTH )
 					{
-						int nIndex = nLocalZ * TOBJCELL_WIDTH + nLocalX;
-
-						for( WORD j=0; j<TDRAWCELL_COUNT; j++)
+						for( WORD j=0; j<TDRAWCELL_MAXCOUNT; j++)
 							if(!m_vLOCK[j])
 							{
 								m_vLOCK[j] = TRUE;
+								m_vFULL[j] = bTFULL;
 								m_vTCELL[i] = j;
 
 								LoadMAPOBJ(
@@ -1312,7 +1337,9 @@ void CTClientMAP::CheckMAPOBJ( CD3DDevice *pDevice,
 									&m_vTOBJ[j],
 									&m_vTNPC[j],
 									&m_vTSFX[j],
-									&m_vTSND[j]);
+									&m_vTSND[j],
+									TRUE,
+									bTFULL);
 
 								break;
 							}
@@ -1327,13 +1354,107 @@ void CTClientMAP::CheckMAPOBJ( CD3DDevice *pDevice,
 						&m_vTSND[m_vTCELL[i]]);
 
 					m_vLOCK[m_vTCELL[i]] = FALSE;
+					m_vFULL[m_vTCELL[i]] = FALSE;
 					m_vTCELL[i] = 0xFFFF;
+				}
+				else if( m_vTCELL[i] != 0xFFFF && m_vFULL[m_vTCELL[i]] != bTFULL )
+				{
+					// A cell crossing the inner ring gets or drops its NPCs, effects and sounds, the meshes stay
+					WORD j = m_vTCELL[i];
+
+					if( !bTFULL )
+					{
+						ClearMAPOBJ(
+							&m_vTOBJ[j],
+							&m_vTNPC[j],
+							&m_vTSFX[j],
+							&m_vTSND[j],
+							FALSE,
+							TRUE);
+					}
+					else if( m_pMAP->m_pUNIT[bIndex] &&
+						0 <= nLocalX && nLocalX < TOBJCELL_WIDTH &&
+						0 <= nLocalZ && nLocalZ < TOBJCELL_WIDTH )
+					{
+						LoadMAPOBJ(
+							pDevice,
+							&m_vTMAPNPC[m_pMAP->m_bUNIT[bIndex]][nIndex],
+							&m_mapTMAPOBJ[m_pMAP->m_bUNIT[bIndex]][nIndex],
+							&m_vTMAPSFX[m_pMAP->m_bUNIT[bIndex]][nIndex],
+							&m_vTMAPSND[m_pMAP->m_bUNIT[bIndex]][nIndex],
+							&m_vTOBJ[j],
+							&m_vTNPC[j],
+							&m_vTSFX[j],
+							&m_vTSND[j],
+							FALSE,
+							TRUE);
+					}
+
+					m_vFULL[j] = bTFULL;
 				}
 			}
 		}
 	}
 
 	CheckUNIT(bUPDATE);
+}
+
+// The object cells follow a new view range: the cells still inside the new window keep their
+// objects (the inner ring with the NPCs is the same), the others are cleared, and the
+// missing ones are loaded by the next CheckMAPOBJ.
+void CTClientMAP::ResetTDrawWidth( int nWidth)
+{
+	int nOldWidth = m_nTDrawWidth;
+
+	if( nWidth == nOldWidth )
+		return;
+
+	if(!m_pMAP)
+	{
+		m_nTDrawWidth = nWidth;
+		m_nTCellX = -(TDRAWCELL_WIDTH / 2 + 1);
+		m_nTCellZ = -(TDRAWCELL_WIDTH / 2 + 1);
+
+		return;
+	}
+
+	int nCenterX = m_nTCellX + nOldWidth / 2;
+	int nCenterZ = m_nTCellZ + nOldWidth / 2;
+	WORD vTCELL[TDRAWCELL_MAXCOUNT];
+
+	for( int i=0; i<nOldWidth * nOldWidth; i++)
+		vTCELL[i] = m_vTCELL[i];
+
+	for( int i=0; i<TDRAWCELL_MAXCOUNT; i++)
+		m_vTCELL[i] = 0xFFFF;
+
+	m_nTDrawWidth = nWidth;
+	m_nTCellX = nCenterX - nWidth / 2;
+	m_nTCellZ = nCenterZ - nWidth / 2;
+
+	for( int i=0; i<nOldWidth * nOldWidth; i++)
+		if( vTCELL[i] != 0xFFFF )
+		{
+			int nLocalX = i % nOldWidth - nOldWidth / 2 + nWidth / 2;
+			int nLocalZ = i / nOldWidth - nOldWidth / 2 + nWidth / 2;
+
+			if( nLocalX < 0 || nLocalX > nWidth - 1 ||
+				nLocalZ < 0 || nLocalZ > nWidth - 1 )
+			{
+				ClearMAPOBJ(
+					&m_vTOBJ[vTCELL[i]],
+					&m_vTNPC[vTCELL[i]],
+					&m_vTSFX[vTCELL[i]],
+					&m_vTSND[vTCELL[i]]);
+
+				m_vLOCK[vTCELL[i]] = FALSE;
+				m_vFULL[vTCELL[i]] = FALSE;
+			}
+			else
+				m_vTCELL[nLocalZ * nWidth + nLocalX] = vTCELL[i];
+		}
+
+	m_bTCELLRESET = TRUE;
 }
 
 void CTClientMAP::CheckUNIT( BYTE bUPDATE)
@@ -2407,7 +2528,7 @@ void CTClientMAP::ResetTMINIMAP( LPTTEXTURE pTARGET,
 		}
 	}
 
-	for(auto i=0; i<TDRAWCELL_COUNT; i++)
+	for(auto i=0; i<TDRAWCELL_MAXCOUNT; i++)
 	{
 		if(!m_vLOCK[i])
 			continue;
@@ -2603,7 +2724,7 @@ void CTClientMAP::ResetTMINIMAP( LPTTEXTURE pTARGET,
 		++itor_ball;
 	}
 
-	for(auto i=0; i<TDRAWCELL_COUNT; i++)
+	for(auto i=0; i<TDRAWCELL_MAXCOUNT; i++)
 	{
 		if(!m_vLOCK[i])
 			continue;
@@ -3061,6 +3182,9 @@ BYTE CTClientMAP::ResetVB( CD3DDevice *pDevice,
 		fDIFF < D3DX_PI / 6.0f && !m_pMAP->m_bResetVB )
 		return bRESULT;
 
+	TPERF_ZONE("*terrain vb");
+	TPERF_COUNT( "terrain vb", 1);
+
 	if( pDevice->m_vCAPS.MaxVertexIndex <= 0x0000FFFF )
 	{
 		int nMaxUnit = CTachyonHUGEMAP::m_nMaxLength / 2;
@@ -3412,7 +3536,7 @@ void CTClientMAP::ResetVisibleOBJ( CD3DDevice *pDevice,
 	m_vTCOLLNPC.clear();
 	m_vDRAWBSP.clear();
 
-	for(auto i=0; i<TDRAWCELL_COUNT; i++)
+	for(auto i=0; i<TDRAWCELL_MAXCOUNT; i++)
 		if(m_vLOCK[i])
 		{
 			for( WORD j=0; j<m_vTOBJ[i].m_wCount; j++)
@@ -3421,11 +3545,12 @@ void CTClientMAP::ResetVisibleOBJ( CD3DDevice *pDevice,
 					pDevice,
 					m_vTOBJ[i].m_vTOBJ[j],
 					pCamera,
-					dwTick);
+					dwTick,
+					m_vFULL[i]);
 			}
 		}
 
-	for(auto i=0; i<TDRAWCELL_COUNT; i++)
+	for(auto i=0; i<TDRAWCELL_MAXCOUNT; i++)
 		if(m_vLOCK[i])
 		{
 			for( WORD j=0; j<m_vTNPC[i].m_wCount; j++)
@@ -3479,7 +3604,8 @@ void CTClientMAP::ResetVisibleOBJ( CD3DDevice *pDevice,
 void CTClientMAP::ResetVisibleOBJ( CD3DDevice *pDevice,
 								   CTClientObjBase *pTOBJ,
 								   CTClientCAM *pCamera,
-								   DWORD dwTick)
+								   DWORD dwTick,
+								   BYTE bTCOLL)
 {
 	if( !pTOBJ || (pTOBJ->m_bType != OT_WATER && pTOBJ->m_bType != OT_LAVA) && (pTOBJ->m_bDETAILLevel > CTClientGame::GetMapDETAILOption()) )
 	{
@@ -3505,7 +3631,7 @@ void CTClientMAP::ResetVisibleOBJ( CD3DDevice *pDevice,
 				ResetPVS( (*finder).second, pCamera);
 		}
 
-		if( pTOBJ->m_bType != OT_GATE && pTOBJ->m_bType != OT_NPC &&
+		if( bTCOLL && pTOBJ->m_bType != OT_GATE && pTOBJ->m_bType != OT_NPC &&
 			pTOBJ->m_dwInstID && (
 			pTOBJ->m_bCollisionType != TCOLLISION_NONE || (
 			pTOBJ->m_bType == OT_COLLISION &&
@@ -3563,7 +3689,7 @@ BYTE CTClientMAP::IsDrawOBJ( CTClientObjBase *pTOBJ,
 	{
 	case OT_COLLISION	: return FALSE;
 	default				:
-		if( pTOBJ->m_fCamDIST - pTOBJ->m_fSight < CTClientObjBase::m_fCamDist )
+		if( pTOBJ->m_fCamDIST - pTOBJ->m_fSight < CTClientGame::GetViewRange() * CTClientObjBase::m_fCamDist )
 			return TRUE;
 
 		break;
@@ -3981,7 +4107,7 @@ void CTClientMAP::CalcMAPOBJ( CD3DDevice *pDevice,
 	CTClientGame* pGame = CTClientGame::GetInstance();
 	MAPTGATE::iterator itTGATE;
 
-	for( WORD i=0; i<TDRAWCELL_COUNT; i++)
+	for( WORD i=0; i<TDRAWCELL_MAXCOUNT; i++)
 		if(m_vLOCK[i])
 			for( WORD j=0; j<m_vTOBJ[i].m_wCount; j++)
 			{
@@ -3990,7 +4116,7 @@ void CTClientMAP::CalcMAPOBJ( CD3DDevice *pDevice,
 			}
 
 	if(pGame->m_bEnableNPCTick)
-		for(auto i=0; i<TDRAWCELL_COUNT; i++)
+		for(auto i=0; i<TDRAWCELL_MAXCOUNT; i++)
 			if(m_vLOCK[i])
 				for( WORD j=0; j<m_vTNPC[i].m_wCount; j++)
 				{
@@ -4726,10 +4852,19 @@ BYTE CTClientMAP::IsEXTVisible( CTClientCAM *pCamera)
 	return !m_dwHouseID || m_bHouseMesh ? TRUE : FALSE;
 }
 
+BYTE CTClientMAP::IsFullTCELL( int nIndex)
+{
+	int nCenter = TDRAWCELL_WIDTH / 2;
+	int nLocalX = nIndex % TDRAWCELL_WIDTH - nCenter;
+	int nLocalZ = nIndex / TDRAWCELL_WIDTH - nCenter;
+
+	return abs(nLocalX) <= TDRAWCELL_FULLWIDTH / 2 && abs(nLocalZ) <= TDRAWCELL_FULLWIDTH / 2 ? TRUE : FALSE;
+}
+
 BYTE CTClientMAP::HasEXTCell( LPD3DXVECTOR3 pPOS)
 {
-	int nTCellX = INT(pPOS->x / TOBJCELL_LENGTH) - TDRAWCELL_WIDTH / 2;
-	int nTCellZ = INT(pPOS->z / TOBJCELL_LENGTH) - TDRAWCELL_WIDTH / 2;
+	int nTCellX = INT(pPOS->x / TOBJCELL_LENGTH) - TDRAWCELL_FULLWIDTH / 2;
+	int nTCellZ = INT(pPOS->z / TOBJCELL_LENGTH) - TDRAWCELL_FULLWIDTH / 2;
 	int nUnitLength = m_pMAP->m_nUnitLength * m_pMAP->m_nTileLength;
 
 	CRect vINTER;
@@ -4740,8 +4875,8 @@ BYTE CTClientMAP::HasEXTCell( LPD3DXVECTOR3 pPOS)
 
 	CRect vTCELL(
 		0, 0,
-		INT(TOBJCELL_LENGTH * TDRAWCELL_WIDTH),
-		INT(TOBJCELL_LENGTH * TDRAWCELL_WIDTH));
+		INT(TOBJCELL_LENGTH * TDRAWCELL_FULLWIDTH),
+		INT(TOBJCELL_LENGTH * TDRAWCELL_FULLWIDTH));
 
 	vTCELL.OffsetRect(
 		nTCellX * INT(TOBJCELL_LENGTH),

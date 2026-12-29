@@ -498,7 +498,43 @@ void TComponent::Clear()
 	SAFE_DELETE(m_pFont);
 	SAFE_DELETE(m_pTipFont);
 
+	for( size_t i=0; i<m_vLINEFONT.size(); i++)
+		delete m_vLINEFONT[i];
+	m_vLINEFONT.clear();
+
 	ClearTextOutputData();
+}
+
+// The font of text line iLine (1 or more): it draws like m_pFont but keeps its own text
+CD3DFont* TComponent::GetLineFont( INT iLine)
+{
+	if( iLine <= 0 || !m_pFont )
+		return m_pFont;
+
+	if( INT(m_vLINEFONT.size()) < iLine )
+		m_vLINEFONT.resize( iLine, NULL);
+
+	CD3DFont *&pFont = m_vLINEFONT[iLine - 1];
+
+	if(!pFont)
+	{
+		pFont = new CD3DFont();
+		pFont->Release();
+		pFont->SetFont(NULL);
+	}
+
+	if( pFont->GetFont() != m_pFont->GetFont() )
+	{
+		pFont->Release();
+		pFont->SetFont(m_pFont->GetFont());
+	}
+
+	pFont->m_dwColor = m_pFont->m_dwColor;
+	pFont->m_dwLineColor = m_pFont->m_dwLineColor;
+	pFont->m_bOutLine = m_pFont->m_bOutLine;
+	pFont->m_bShadow = m_pFont->m_bShadow;
+
+	return pFont;
 }
 
 void TComponent::ClearKids()
@@ -1870,7 +1906,7 @@ BOOL TComponent::HitTestTextSetting(const CPoint& pt, DWORD* outUser)
 }
 HRESULT TComponent::TextOut(const TextOutputData& ptd)
 {
-	CD3DFont* pFont = ptd.pFont? ptd.pFont: m_pFont;
+	CD3DFont* pFont = ptd.pFont ? ptd.pFont : GetLineFont(ptd.iDepth ? 0 : ptd.iLine);
 
 	if(pFont)
 	{
@@ -1879,6 +1915,12 @@ HRESULT TComponent::TextOut(const TextOutputData& ptd)
 
 		m_pFont->SetScaleX(m_fScaleX);
 		m_pFont->SetScaleY(m_fScaleY);
+
+		if( !ptd.pFont && pFont != m_pFont )
+		{
+			pFont->SetScaleX(m_fScaleX);
+			pFont->SetScaleY(m_fScaleY);
+		}
 
 		pFont->TextOut(
 			CTachyonRes::m_pDEVICE->m_pDevice,
