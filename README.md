@@ -19,14 +19,14 @@ on the original RageZone "4Story 5.0" release.
 ## Quick start
 
 ```powershell
-git lfs pull                       # fetch the big game files
+git lfs pull                       # fetch the big game files and the databases
+Copy-Item .env.example .env        # then open .env and choose a database password
 docker compose up -d --build       # start the database + all servers
 .\Client\build.ps1 -Deploy         # build the game client
 cd Game; .\TClient.exe 127.0.0.1 4816
 ```
 
-Log in with **`test`** / **`test123`**. Before the first run, create a `.env` file with your database
-password. All the details are in [INSTALLATION.md](INSTALLATION.md).
+Log in with **`test`** / **`test123`**. Everything is explained step by step in [INSTALLATION.md](INSTALLATION.md).
 
 ---
 

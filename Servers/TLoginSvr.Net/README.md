@@ -53,11 +53,11 @@ Protocol and end-to-end (version-reject) tests run with no database. The DB smok
 ### 1) Docker (full stack)
 
 The compose file lives at the **repo root** (`../../docker-compose.yml`). It brings up SQL Server 2022,
-restores `TGlobal_gsp` + `TGame_gsp` from the repo-root `.bak` files (once), applies any pending SQL
+restores `TGlobal_gsp` + `TGame_gsp` from `Database/baseline` (once), applies any pending SQL
 migrations (`Database/migrations/`), then starts this login server on port 4816.
 
 ```bash
-cd ../..          # repo root (where docker-compose.yml + the .bak files live)
+cd ../..          # repo root (where docker-compose.yml lives)
 # edit .env (SA_PASSWORD) first
 docker compose up --build
 ```

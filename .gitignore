@@ -85,11 +85,14 @@ enc_temp_folder/
 *.env
 .env
 
-# ----- SQL Server data files & DB baselines (large binaries; obtained externally) -----
+# ----- SQL Server data files & the ORIGINAL DB baselines (they hold real players' data: NEVER commit;
+#       the clean ones are in Database/baseline) -----
 *.mdf
 *.ldf
 /TGLOBAL_RAGEZONE.bak
 /TGAME_RAGEZONE.bak
+/Database 4.4/
+/Databases 3.3/
 
 # ----- OS / misc junk -----
 Thumbs.db
@@ -115,3 +118,6 @@ $RECYCLE.BIN/
 /4Genesis/*
 /4Genesis-installer/*
 /4Revelation/*
+
+# Database backup (INSTALLATION.md): holds player data
+/db-backup.tgz

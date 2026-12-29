@@ -27,15 +27,15 @@ Everything else (DirectX SDK, SDL3, bgfx, zlib…) is already included in the re
 ## Step 2 — Get the files
 
 ```powershell
-git clone git@github.com:Pi-Bouf/4ever-private.git
-cd 4ever-private
+git clone https://github.com/Pi-Bouf/4Dev.git
+cd 4Dev
 git lfs install
 git lfs pull
 ```
 
-**Don't skip `git lfs pull`.** Without it, some game files are just tiny placeholders and the game
-crashes as soon as it starts. To check, look at this file's size. It should be around **146 MB**, not
-a few bytes:
+**Don't skip `git lfs pull`.** Without it, some big files are just tiny placeholders: the database can't
+be created and the game crashes as soon as it starts. To check, look at this file's size. It should be
+around **146 MB**, not a few bytes:
 
 ```powershell
 (Get-Item "Game\Data\Mesh\Character.TMH").Length
@@ -45,20 +45,19 @@ a few bytes:
 
 ## Step 3 — Start the servers
 
-1. **Choose a database password.** Create a file named **`.env`** at the root of the project
-   (next to `docker-compose.yml`) containing one line:
+1. **Choose a database password.** Copy the example settings, then open `.env` and change the password:
 
-   ```
-   SA_PASSWORD=YourStrong!Passw0rd
+   ```powershell
+   Copy-Item .env.example .env
+   notepad .env
    ```
 
-   SQL Server needs a strong password (8+ characters, with upper case, lower case, digits and symbols).
+   Use 8+ characters with upper case, lower case and digits. For symbols, use only `! # - _` (others
+   can break the install). Choose it once: changing it later needs a reset, which deletes the game data.
    This file is private, so never commit it.
 
-2. **Set your IP address.** Open `Database\migrations\002_local_network_config.sql` and replace the IP
-   in `SET szIPAddr = '...'` with:
-   - `127.0.0.1` if you play on this same PC, or
-   - this PC's LAN IP (e.g. `192.168.1.20`) if other PCs on your network will connect.
+2. **Only if other PCs will connect:** in the same file, remove the `#` in front of `SERVER_IP` and put
+   this PC's IP on your network. To play on this PC only, skip this.
 
 3. **Start everything:**
 
@@ -66,13 +65,13 @@ a few bytes:
    docker compose up -d --build
    ```
 
-   The first start takes a few minutes. Docker creates the databases, sets them up, then starts the
-   five game servers.
+   The first start takes a few minutes, mostly downloads. Docker creates the databases, sets them up,
+   then starts the five game servers. There is nothing to import by hand.
 
 4. **Check that everything is up:**
 
    ```powershell
-   docker compose ps
+   docker compose ps -a
    ```
 
    `mssql-importer` should say **Exited (0)**. That's normal: it only runs once. All the other
@@ -182,9 +181,42 @@ touching the file, set the `TCLIENT_RENDERER` environment variable to one of the
 | Stop the servers | `docker compose down` |
 | See a server's logs | `docker compose logs mapsvr` (or any service name) |
 | Rebuild the servers after a code change | `docker compose up -d --build` |
-| Reset the databases to a clean state | `docker compose down -v` then `docker compose up -d` |
+| Update the databases after a `git pull` | `docker compose up -d` (only the new migrations run, your data is kept) |
 
-> `down -v` **deletes all game data** (characters, items…) and rebuilds the databases from scratch.
+### Reset the databases
+
+```powershell
+docker compose down -v ; docker compose up -d
+```
+
+> ⚠️ This **permanently deletes every account, character and item**, then installs the clean databases
+> and all the migrations again. To keep your data, make a backup first.
+
+### Back up and restore your data
+
+Run these from the project root, when nobody is playing.
+
+**Back up** everything into `db-backup.tgz`:
+
+```powershell
+docker compose stop
+docker run --rm -v araz_mssql-data:/d -v "${PWD}:/b" alpine tar czf /b/db-backup.tgz -C /d .
+docker compose up -d
+```
+
+**Restore** it (this replaces the current data):
+
+```powershell
+docker compose stop
+docker run --rm -v araz_mssql-data:/d -v "${PWD}:/b" alpine sh -c "tar tzf /b/db-backup.tgz >/dev/null && find /d -mindepth 1 -delete && tar xzf /b/db-backup.tgz -C /d"
+docker compose up -d
+```
+
+> The backup contains your players' data: keep it private. It also keeps the database password it was
+> made with, so `SA_PASSWORD` in `.env` must be that same password when you restore it.
+
+> Never run `Database/baseline/clean.sql` on your server: it deletes all the players. It was only used
+> to prepare the clean databases, and the installation doesn't need it.
 
 ---
 
@@ -194,10 +226,13 @@ touching the file, set the `TCLIENT_RENDERER` environment variable to one of the
 |---|---|
 | The game crashes right at startup | The big files are missing. Run `git lfs pull` (Step 2). |
 | The game opens then closes | Launch it with the address: `TClient.exe 127.0.0.1 4816`. |
-| Login works but the game hangs or can't enter the world | The IP in migration `002` is wrong (Step 3.2). Fix it, then reset: `docker compose down -v` and `docker compose up -d`. |
-| Servers don't start | Check the database setup: `docker compose logs mssql-importer`. Usually fixed by `docker compose down -v` and `docker compose up -d`. |
+| Login works but the game hangs or can't enter the world | The address is wrong. Set `SERVER_IP` in `.env` (`127.0.0.1` for this PC only), then `docker compose up -d` and `docker compose restart patchsvr`. Nothing is deleted. |
+| `mssql-importer` says `The volume on device ... is empty` | The database files are still tiny placeholders. Run `git lfs pull` (Step 2), then `docker compose up -d`. |
+| `mssql` stops right away (`Exited`) | The password is too weak: see `docker compose logs mssql`. Fix it in `.env`, then `docker compose up -d`. |
+| `mssql` is `unhealthy` | The password in `.env` changed after the first start. Put the old one back, or reset with `docker compose down -v` (this deletes all the game data). |
+| Servers don't start | Read `docker compose logs mssql-importer`, fix what it says, then `docker compose up -d`: it continues where it stopped. |
 | Nothing works after a reboot | Docker Desktop isn't running, or the containers are stopped. Start Docker, then `docker compose up -d`. |
-| Can't log in | Wait 1–2 minutes after `docker compose up`, since the servers load game data at boot. Check with `docker compose logs loginsvr`. |
+| Can't log in | Check that all the servers are up (`docker compose ps -a`), then read `docker compose logs loginsvr`. |
 
 ---
 

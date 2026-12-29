@@ -102,3 +102,11 @@ The topology (which servers to dial, at which private IP:port) comes from the DB
   had them **swapped** (never live-exercised, since no control server existed). The swap has been fixed in
   the world port, and the 1 s monitor poll now round-trips end-to-end (verified live: poll `0x931F` →
   counts reply `0x931E`).
+
+## Operators
+
+A new database has no operator account (the original one shipped with `1` / `1`). Add yours in `TGlobal_gsp`:
+
+```sql
+INSERT INTO dbo.TMANAGER (szID, szPasswd, bOPAuthority, bAuthority, szName) VALUES ('myname', 'a-long-password', 5, 1, 'myname');
+```
