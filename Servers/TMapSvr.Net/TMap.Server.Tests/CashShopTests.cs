@@ -1,4 +1,4 @@
-using TMap.Data;
+﻿using TMap.Data;
 using TMap.Protocol;
 using TMap.Server.Map;
 using Xunit;
@@ -214,6 +214,8 @@ public class CashShopTests
         var x = await Open();
         Give(x, BonusCard, 4);
         await x.H.Service.DispatchClientAsync(x.S, MapTestHarness.ItemUseReq(BonusCard, Bag, 4));
+        // The bonus is fire-and-forget on the database lane (a background task): wait for it rather than race it.
+        for (int i = 0; i < 200 && !x.Cash.Log.Contains("bonus 255 255 300"); i++) await Task.Delay(10);
         Assert.Contains("bonus 255 255 300", x.Cash.Log);
         Assert.Null(x.Ch.FindInven(Bag)!.FindItem(4));
     }

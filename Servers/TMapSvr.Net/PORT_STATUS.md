@@ -1,4 +1,4 @@
-# TMapSvr → TMapSvr.Net — Port Status
+﻿# TMapSvr → TMapSvr.Net — Port Status
 
 C#/.NET 10 port of the C++/ATL `TMapSvr` (the per-map/zone game server). Byte-exact wire/DB compat with
 this repo's client + SQL baselines, mirroring the sibling `TLoginSvr.Net` / `TWorldSvr.Net` ports (same
@@ -1833,6 +1833,45 @@ including the layered appsettings+env case. Confirmed live: the rebuilt server l
 `channels [1]` and `Initialized 18346 monster spawn points (18823 slots)`.
 
 ---
+
+## Monster AI review (December 2026) — batches M1–M4
+
+A handler-by-handler diff can't see behaviour inside a handler, so the monster AI (`TAICmd*`, `TMonsterAI`, `TMonster`,
+`TMonSpawn`, `TRecallMon`) was compared with C++ 5.0, OLD and OLDER line by line. The AI core is identical in the three
+C++ trees. Open questions for players are in [`../OPEN_QUESTIONS.md`](../OPEN_QUESTIONS.md).
+
+- **M1 — death to respawn (done).** The live chart (`AT_DEAD` → Leave after 45 s → `AT_DELETE` → Regen, or `AT_TIMEOUT` →
+  Remove) now runs: a 30-second corpse timer used to beat the chart's Leave on every corpse, so corpses went 15 s early and
+  the Leave → Regen chain never ran (when it did, its Regen was dropped because the corpse was off the map). The Regen
+  waits one spawn delay (it would have waited two), retries a failed roll one delay later, and the first spawn at boot is
+  immediate (C++ `Initialize`). Remove takes a monster out of its spawn for good, so spawns with no delay — every spawn
+  of maps 3–17, 2200 and 2201 — stay empty until a restart, as in the C++ (was: back at once). A corpse waits only for a
+  party lottery draw (`m_bMaxRouting`) and one pass for a looter; unlooted items go with it. Tests `MonsterRespawnTests`
+  (6); TBot `respawn` 5/5 live.
+  A second line-by-line pass (Leave, Regen, Remove, `Initialize`, `DoAICMD`, and the `CS_ADDMON_ACK` /
+  `CS_DELMON_ACK` bytes — identical but for `GetColor`, still sent as 0) fixed three more: a suspended spawn (a
+  territory at war, a mission) keeps its corpses again — the check was a stub, so with the chart's Leave running a
+  guard killed mid-war came back after its delay; `TMONSTERCHART.bRemove` is loaded (188 monsters: their Leave gets
+  the C++ 1 ms delay, so no lootable corpse, and runs even on a suspended spawn — the port tested the monster's own
+  quest flag instead); and a spawn with no delay gets one roll at boot like the C++ (644 rare dungeon spawns were
+  retried every second, so always there). Tests +4.
+- **M2 — monster combat (to do).** Monster skills are resolved as plain physical melee (no magic, skill multipliers or
+  debuffs; heals and buffs on monsters dropped); a monster always opens with its first skill (no range / reuse choice,
+  `CS_MONSETSKILL_ACK` never sent, `wMinRange`/`wMaxRange`/`wPrevActiveID`/`wTriggerID` unloaded); `CheckAttack` ignores
+  stun, root, sleep, blind and fear, and silence (`CanSilenceAttack`) isn't checked; the AI queue runs once a second
+  (the C++ to the millisecond).
+- **M3 — groups (to do).** Essential and leader monsters never spawn; `wGroup` (one live member, regen moves around the
+  group), `wPartyID`, `bRoamType` (roam types, fixed monsters), `TSPAWNPATHCHART` (patrol paths), `bCall` / `wKind`
+  are unloaded; no follower movement or pack aggro (`SetEventToFollower`), no call for help (`AT_HELP` never raised),
+  no taunt / lure (`SDT_CHANGETARGET`, `SDT_LEAD`); `bIsSelf` is loaded but not copied to spawned monsters.
+- **M4 — smaller (to do).** Hunt quests key on the chart id instead of `wKind`; death transformation (`wTransSkillID`);
+  the keeper's colour change; party loot chief / order modes and the money split; the occupied zone's country on
+  respawn; summon skill-use checks; a released war spawn despawns its live monsters (the C++ `AT_DEAD` only takes
+  its corpses).
+- **C++ bugs not to copy:** negative aggro stored into a DWORD (`SetAggro`), `Recover` dropping the damage owner's id,
+  Regen crashing or stalling on missing chart rows, a failed boot roll never retried on a spawn with a delay
+  (`Initialize` drops the Regen's result: 348 rare monsters lost until a restart), 5.0's dead roam check (`TAICmdRoam.cpp:52`); and the aid-country
+  switch OLD began is unfinished in 5.0 (`TMonster.cpp:103/214/2031`, `TAICmdChgHost.cpp:41`).
 
 ## Genuinely N/A here (no behaviour to add single-map)
 

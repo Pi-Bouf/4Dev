@@ -201,6 +201,12 @@ gift 3 (B gets the letter, A the result); A moves next to B (through the world) 
 (`CT_CHARMSG_ACK`) and event help message (`CT_HELPMESSAGE_REQ`) reach B. Afterwards the operator row, help message 3, B's letters
 and the gift log are put back and the map restarted again — so don't run it while someone is playing. 8 checks.
 
+## Scenario: respawn (a monster's death to respawn)
+
+`--Bot:Scenario=respawn` (A) stands A by spawn 4200 (map 0) and kills a level-2 monster (770) without looting it. The corpse
+must still be there 40 s on, leave at the AI chart's 45 s (its loot with it), and the slot's monster must be back one spawn
+delay (1 s) later. A's position is put back. No server restart. 5 checks, about a minute.
+
 ## Scenario: stress (hundreds of bots)
 
 `--Bot:Scenario=stress` runs `StressCount` bots in one process, each on its own thread and account

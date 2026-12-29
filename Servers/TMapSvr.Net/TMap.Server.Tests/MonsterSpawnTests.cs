@@ -1,4 +1,4 @@
-using TMap.Data;
+﻿using TMap.Data;
 using TMap.Protocol;
 using TMap.Server.Map;
 using Xunit;
@@ -64,16 +64,15 @@ public class MonsterSpawnTests
     }
 
     [Fact]
-    public void Delay_GatesTheInitialSpawn()
+    public void TheFirstSpawn_DoesNotWaitTheDelay()
     {
+        // C++ InitMonster → CTMonster::Initialize runs the AT_DELETE Regen directly: the respawn delay is only
+        // waited after a death. (The port used to hold the first spawn back by the delay.)
         var h = new MapTestHarness(SpawnStore(count: 1, delay: 5000));
         h.Service.InitMonsterSpawns();
 
-        h.Service.RunMonsterRegen(1000);
-        Assert.Empty(h.State.AllMonsters());   // delay not elapsed
-
-        h.Service.RunMonsterRegen(5000);
-        Assert.Single(h.State.AllMonsters());  // now due
+        h.Service.RunMonsterRegen(0);
+        Assert.Single(h.State.AllMonsters());
     }
 
     [Fact]

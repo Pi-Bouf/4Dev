@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using TMap.Data;
 
 namespace TMap.Server.Map;
@@ -15,9 +15,10 @@ namespace TMap.Server.Map;
 /// <para>Deferred (documented — PORT_STATUS.md): the <c>TSVRCHART</c> multi-machine server/unit topology
 /// filter on the spawn load (this single-server port loads all rows); the leader-cluster and group-order
 /// spawn branches (need live AI / <c>OS_WAKEUP</c>); linked-spawn kill (<c>m_wRegenDelSpawn</c>) and the
-/// occupation-zone country override (<c>m_wLocalID</c>); the initial-delay fidelity is approximate (slots
-/// use the spawn <c>Delay</c> off the map clock). Because monster death/combat is deferred, a filled slot
-/// never empties — so the respawn cycle only ever runs its first (initial) regen. The RNG is .NET
+/// occupation-zone country override (<c>m_wLocalID</c>). A scripted monster's death runs through its chart (M1):
+/// AT_DEAD → Leave (the slot keeps the corpse object, <c>OS_DISAPPEAR</c>) → AT_DELETE → Regen one spawn delay later,
+/// or AT_TIMEOUT → Remove for a spawn with no delay (its slot stays empty until a restart, as in the C++); the sweep
+/// here fills the first spawn of each slot at once and the slots of script-less monsters. The RNG is .NET
 /// <see cref="System.Random"/> (not C <c>rand()</c>): the selection/scatter LOGIC is exact, the concrete
 /// values are not — and were never wire-comparable to a C++ instance regardless.</para>
 /// </summary>
@@ -104,8 +105,8 @@ public sealed partial class MapService
     }
 
     /// <summary>Builds the auto-spawn (SE_DEFAULT) points at bring-up — one per channel, each with its
-    /// spawn's <c>Count</c> slots (C++ <c>InitMonster</c>, RT_ETERNAL). The first regen of each slot is
-    /// scheduled at the spawn's <c>Delay</c>. Idempotent (safe to call again — it rebuilds).</summary>
+    /// spawn's <c>Count</c> slots (C++ <c>InitMonster</c>, RT_ETERNAL). The first regen of each slot runs at
+    /// once (C++ <c>Initialize</c> runs the Regen directly, TMap.cpp:InitMonster). Idempotent (safe to call again — it rebuilds).</summary>
     public void InitMonsterSpawns()
     {
         _spawns.Clear();
@@ -117,7 +118,7 @@ public sealed partial class MapService
             {
                 var slots = new SpawnSlot[def.Spawn.Count];
                 for (byte i = 0; i < def.Spawn.Count; i++)
-                    slots[i] = new SpawnSlot { Index = i, NextRegenMs = def.Spawn.Delay };
+                    slots[i] = new SpawnSlot { Index = i, NextRegenMs = 0 };   // C++ Initialize: the first regen runs at once
                 _spawns.Add(new SpawnPoint { Def = def, Channel = ch, Slots = slots });
             }
         }
@@ -146,7 +147,11 @@ public sealed partial class MapService
             {
                 if (slot.Live is not null || nowMs < slot.NextRegenMs) continue;
                 // Prob-gate the regen, then fill; on a failed roll OR missing chart data, reschedule one delay on.
-                if (!TryFillSlot(sp, slot, nowMs, rollProb: true)) slot.NextRegenMs = nowMs + sp.Def.Spawn.Delay;
+                // A spawn with no delay gets its one roll (C++ Initialize runs the Regen once and drops its result):
+                // retrying it every tick made its rare monsters certain. One with a delay retries — the C++ never
+                // does, which loses a rare monster whose boot roll failed until the next restart (a C++ bug).
+                if (!TryFillSlot(sp, slot, nowMs, rollProb: true))
+                    slot.NextRegenMs = sp.Def.Spawn.Delay == 0 ? long.MaxValue : nowMs + sp.Def.Spawn.Delay;
             }
         }
         Array.Clear(_regenSnapshot, 0, count);   // don't keep removed spawn points alive until the next tick
@@ -321,6 +326,32 @@ public sealed partial class MapService
         ushort spawnId = (ushort)(monsterId >> 16);
         byte channel = (byte)((monsterId >> 8) & 0xFF);
         return _spawns.FirstOrDefault(p => p.Def.Spawn.Id == spawnId && p.Channel == channel);
+    }
+
+    /// <summary>The spawn slot a monster id belongs to, or null.</summary>
+    private SpawnSlot? SlotOf(Monster mon)
+    {
+        byte slotIdx = (byte)(mon.Id & 0xFF);
+        return SpawnOf(mon.Id) is { } sp && slotIdx < sp.Slots.Length ? sp.Slots[slotIdx] : null;
+    }
+
+    /// <summary>C++ <c>pSpawn-&gt;m_bStatus = MONSPAWN_SUSPEND</c> on a spawn already out (the war and mission phases
+    /// do it to their zone's spawns): its corpses stay until it is released.</summary>
+    public void SuspendSpawn(ushort spawnId, byte channel, bool suspend)
+    {
+        foreach (var sp in _spawns.Where(p => p.Def.Spawn.Id == spawnId && p.Channel == channel)) sp.Suspended = suspend;
+    }
+
+    /// <summary>C++ <c>CTAICmdRemove::ExecAI</c> (TAICmdRemove.cpp:31-50): the monster is taken out of its spawn for
+    /// good — its slot stays empty until a restart — and a dynamic (quest) spawn left with no monster is deleted.</summary>
+    private void RetireSpawnSlot(Monster mon)
+    {
+        var sp = SpawnOf(mon.Id);
+        if (sp is null || SlotOf(mon) is not { } slot) return;
+        if (sp.Def.Spawn.Event == SeDynamic) { DelMonSpawn(sp.Def.Spawn.Id, sp.Channel); return; }
+        if (slot.Live is not null && !ReferenceEquals(slot.Live, mon)) return;   // the slot already holds a newer monster
+        slot.Live = null;
+        slot.NextRegenMs = long.MaxValue;
     }
 
     private void RearmSpawnSlot(uint monsterId, long nowMs)
