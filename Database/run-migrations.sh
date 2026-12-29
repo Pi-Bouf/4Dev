@@ -21,7 +21,8 @@ for i in $(seq 1 60); do
 done
 
 echo "== Restore (idempotent) =="
-sql -i /Database/restore.sql
+sql -i /Database/restore.sql || {
+  echo "Restore failed (see the error above). Backup missing or empty? Run 'git lfs pull', then 'docker compose up -d'." >&2; exit 1; }
 
 # The server answers SELECT 1 before user databases finish recovery (e.g. right after an mssql restart),
 # so `-d TGlobal_gsp` would fail with "Cannot open database". Wait for both to come ONLINE.
@@ -47,7 +48,8 @@ for f in /Database/migrations/*.sql; do
     echo "  applying $name"
     # -v SA_PASSWORD=... lets a migration reference the .env SA password as '$(SA_PASSWORD)'
     # instead of hardcoding the secret in the committed .sql file.
-    sql -v SA_PASSWORD="$PW" -i "$f"
+    sql -v SA_PASSWORD="$PW" -i "$f" || {
+      echo "Migration $name failed (see the error above). Fix it, then 'docker compose up -d' tries it again." >&2; exit 1; }
     sql -d TGlobal_gsp -Q "INSERT INTO dbo._SchemaMigrations (Id) VALUES (N'$name');"
     applied_any=1
   else
@@ -55,5 +57,12 @@ for f in /Database/migrations/*.sql; do
   fi
 done
 if [ "$applied_any" -eq 0 ]; then echo "  (no pending migrations)"; fi
+
+# Address given to the players. Set on every run, so changing SERVER_IP in .env never needs a reset.
+if [ -n "${SERVER_IP:-}" ]; then
+  if [[ ! "$SERVER_IP" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then echo "SERVER_IP must be an IP address, like 192.168.1.20" >&2; exit 1; fi
+  echo "== Server address: $SERVER_IP =="
+  sql -d TGlobal_gsp -Q "UPDATE dbo.TIPADDR SET szIPAddr = '$SERVER_IP', szPriAddr = '$SERVER_IP';"
+fi
 
 echo "Import + migrations complete."

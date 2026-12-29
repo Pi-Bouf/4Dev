@@ -25,7 +25,7 @@ Tools/     Server-side build tools — Happy (moved here from Servers/Tools/Happ
 Game/      The COMPILED runtime client + all assets (this is what actually runs; = 4retro's Game/)
 Install Services/   .lnk shortcuts that install each server as a Windows service
 Reg Services/       .reg files that seed each service's registry config (see "Deployment" below)
-TGLOBAL_RAGEZONE.bak / TGAME_RAGEZONE.bak   SQL Server database baselines (restore once)
+Database/baseline/   Clean SQL Server baselines, no player data (the original *_RAGEZONE.bak are never committed)
 ```
 
 > Note: `Game/` was extracted from the "Araz4Story PvP" client package and renamed to match 4retro's
@@ -79,9 +79,9 @@ service install kit references **more services than there are source projects** 
 deployment.
 
 > **The `.reg` files contain real `sa`/DB credentials in plaintext.** Do not print or commit them; scrub
-> before sharing. Two databases back the cluster: restore `TGLOBAL_RAGEZONE.bak` → `TGlobal_gsp` (DSN
-> `TGLOBAL_GSP`) and `TGAME_RAGEZONE.bak` → `TGame_gsp` (DSN `TGAME_GSP`). There is **no** migration
-> tooling in this release (the fork added that).
+> before sharing. Two databases back the cluster: `Database/baseline/TGLOBAL.bak` → `TGlobal_gsp` (DSN
+> `TGLOBAL_GSP`) and `TGAME.bak` → `TGame_gsp` (DSN `TGAME_GSP`). `docker compose up` restores them once,
+> then applies `Database/migrations`.
 
 ## Server architecture (the big picture)
 

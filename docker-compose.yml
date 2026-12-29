@@ -11,8 +11,8 @@ name: araz
 #
 #   docker compose up --build
 #
-# SA_PASSWORD is read from the .env file next to this compose file.
-# The .bak baselines and the Database/ folder live here at the repo root.
+# SA_PASSWORD (and the optional SERVER_IP) come from the .env file next to this compose file: see .env.example.
+# The .bak baselines live in Database/baseline (Git LFS).
 
 services:
   mssql:
@@ -20,14 +20,19 @@ services:
     container_name: araz-mssql
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${SA_PASSWORD}
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:?Create the .env file first, see INSTALLATION.md step 3}
       MSSQL_PID: Developer
+      MSSQL_MEMORY_LIMIT_MB: "2048"
     ports:
-      - "11433:1433"          # host 11433 -> container 1433 (avoids clashing with a local SQL on 1433)
+      - "127.0.0.1:11433:1433"    # this PC only: never open the database to the network
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' || exit 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
     volumes:
       - mssql-data:/var/opt/mssql
-      - ./TGLOBAL_RAGEZONE.bak:/backups/TGLOBAL_RAGEZONE.bak:ro
-      - ./TGAME_RAGEZONE.bak:/backups/TGAME_RAGEZONE.bak:ro
+      - ./Database/baseline:/backups:ro
 
   # Restores the databases on first boot (idempotent), then applies every Database/migrations/*.sql that
   # has not been applied yet. Reuses the server image, which bundles sqlcmd at /opt/mssql-tools18/bin.
@@ -35,13 +40,16 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: araz-mssql-importer
     depends_on:
-      - mssql
+      mssql:
+        condition: service_healthy
     environment:
       SA_PASSWORD: ${SA_PASSWORD}
       SQL_HOST: mssql
+      SERVER_IP: ${SERVER_IP:-}     # empty: keep the address already in the database (127.0.0.1 on a new one)
     volumes:
       - ./Database:/Database:ro
-    entrypoint: ["/bin/bash", "/Database/run-migrations.sh"]
+    # tr: the script also runs when Windows gave it CRLF line endings.
+    entrypoint: ["/bin/bash", "-c", "tr -d '\\r' < /Database/run-migrations.sh > /tmp/run.sh && exec /bin/bash /tmp/run.sh"]
     restart: "no"
 
   loginsvr:
@@ -106,7 +114,7 @@ services:
   # Control server (Servers/TControlSvr.Net). Connects OUT to the world server, registers via
   # CT_CTRLSVR_REQ, and would relay GM commands from an admin tool. The DB gives it operator auth + the
   # scheduled-event set; the explicit Servers__0 dial entry redirects the world dial to the in-network
-  # `worldsvr:3816` (the baseline TIPADDR points at a LAN IP not reachable here). NOTE: the live monitor
+  # `worldsvr:3816` (TIPADDR holds the address for the players). NOTE: the live monitor
   # poll requires the CT_SERVICEMONITOR REQ/ACK swap in TWorldSvr.Net/NetCode.cs to be reconciled first
   # (see Servers/TControlSvr.Net/PORT_STATUS.md). See Servers/TControlSvr.Net/README.md.
   controlsvr:
