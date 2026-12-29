@@ -1,4 +1,4 @@
-using TMap.Data;
+﻿using TMap.Data;
 using TMap.Protocol;
 
 namespace TMap.Server.Map;
@@ -16,7 +16,8 @@ namespace TMap.Server.Map;
 /// the loot magic/rare option generation, party exp+money split &amp; loot modes (lottery/chief/order routing),
 /// cross-map (<c>MW_*</c>) relay for remote party members, and the vital/soul/premium/exp-buff/pet-collection
 /// bonuses (all → 0, reducing the formulas to their base cases). EU build ⇒ the non-Korea monster exp-rate
-/// curve. Corpse lifetime is a fixed approximation of the C++ <c>CTAICmdLeave</c> AI timeout.</para>
+/// curve. A scripted corpse leaves when its chart's Leave runs (45 s live); only a monster with no such Leave keeps the
+/// fixed 30-second corpse life.</para>
 /// </summary>
 public sealed partial class MapService
 {
@@ -47,9 +48,11 @@ public sealed partial class MapService
         {
             // C++ CTMonster::OnDie (TMonster.cpp:899) ends on OnEvent(AT_DEAD, 0, dwAttackID, 0, 0); the
             // script owns the corpse from here (typically AT_DEAD → AC_LEAVE after a delay → AT_DELETE →
-            // AC_REGEN). CorpseExpireMs stays set as a backstop in case the chart never removes it.
+            // AC_REGEN; the live chart leaves after 45 s). Only a script with no Leave on AT_DEAD keeps the
+            // 30-second backstop. Fixed: the backstop applied to every corpse, so the chart's Leave never ran — every
+            // corpse vanished 15 s early, and monsters meant to stay gone (spawns with no delay) came back.
             mon.Dead = true;
-            mon.CorpseExpireMs = nowMs + CorpseLifeMs;
+            mon.CorpseExpireMs = mon.Ai.Binds(AiTrigger.Dead, AiCommandKind.Leave) ? long.MaxValue : nowMs + CorpseLifeMs;
             OnAiEvent(mon, AiTrigger.Dead, 0, mon.KeeperId);
             return;
         }

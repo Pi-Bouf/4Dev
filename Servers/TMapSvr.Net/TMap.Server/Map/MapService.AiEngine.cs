@@ -134,7 +134,9 @@ public sealed partial class MapService
             // The same object, not just the same id: a respawn reuses its slot's id, and a command left over from
             // the dead body (its Leave, retrying while the corpse had loot) would otherwise run on — and despawn —
             // the new monster.
-            if (!ReferenceEquals(_state.FindMonster(p.Mon.Id), p.Mon)) continue;
+            // The one exception is a corpse that has left (C++ OS_DISAPPEAR): it is off the map but still its spawn
+            // slot's monster, waiting for the Regen its Leave chained (C++ keeps the object in m_vTMON).
+            if (!ReferenceEquals(_state.FindMonster(p.Mon.Id), p.Mon) && !IsWaitingRegen(p.Binding, p.Mon)) continue;
 
             if (AiCanRun(p.Binding, p.Mon, p.EventHost, p.RhId, p.RhType)
                 && AiExec(p.Binding, p.Mon, p.EventHost, p.RhId, p.RhType))
@@ -512,15 +514,18 @@ public sealed partial class MapService
     }
 
     /// <summary>C++ <c>CTAICmdLeave::ExecAI</c> (TAICmdLeave.cpp:22) — take the corpse off the map. The C++
-    /// stalls (returns TRUE, i.e. retry) while loot is still locked or being routed; the port keeps the
-    /// simpler "wait until the corpse is empty" form of that stall. Then it clears the hate/damage tables,
-    /// leaves the map, and chains to <c>AT_DELETE</c> (respawnable) or <c>AT_TIMEOUT</c> (not).</summary>
+    /// stalls (returns TRUE, i.e. retry) for one pass while someone is looting and while an item is being drawn
+    /// for in a party lottery (<c>m_bMaxRouting</c>); any other loot left on the corpse goes with it. Then it
+    /// clears the hate table, leaves the map, and chains to <c>AT_DELETE</c> (respawnable: the slot keeps the
+    /// object, now <c>OS_DISAPPEAR</c>, for its Regen) or <c>AT_TIMEOUT</c> (not: Remove retires it).</summary>
     private bool ExecLeave(AiBinding b, Monster mon, uint eventHost, uint rhId, byte rhType)
     {
         // C++ TAICmdLeave: a corpse someone is looting stays one more pass.
         if (mon.LeaveCount == 0 && mon.InvenLock != 0) { mon.LeaveCount++; return true; }
-        if (mon.HasLoot && !mon.Remove) return true;   // stall: retry on the next scheduled pass
+        if (mon.CorpseInven.Items.Any(it => it.MaxRouting != 0)) return true;   // a lottery draw is running
 
+        mon.CorpseInven.Items.Clear();                 // C++ m_mapTItemList cleared: unlooted items are lost
+        mon.CorpseMoney = 0;
         mon.ClearAggro();
         DespawnMonster(mon, exitMap: true);
 
@@ -545,22 +550,38 @@ public sealed partial class MapService
     /// <summary>C++ <c>CTAICmdRemove::ExecAI</c> (TAICmdRemove.cpp:24) — delete the monster outright and, when
     /// that empties a dynamic (<c>SE_DYNAMIC</c>) spawn, retire the spawn with it. Always returns FALSE: the
     /// object is gone, so nothing may chain off it.</summary>
+    /// <remarks>Fixed: the port re-armed the slot, so a removed monster came back — at once for a spawn with no
+    /// delay (every spawn of maps 3–17, 2200 and 2201, which the C++ leaves empty until a restart).</remarks>
     private bool ExecRemove(Monster mon)
     {
         CancelAi(mon);
         DespawnMonster(mon, exitMap: true);
-        RearmSpawnSlot(mon.Id, _tickSeconds * 1000L);
+        RetireSpawnSlot(mon);
         return false;
     }
 
-    /// <summary>C++ <c>CTAICmdRegen::ExecAI</c> (TAICmdRegen.cpp:31) — roll the spawn's probability and refill
-    /// its slot. The port already owns this pipeline (<c>RunMonsterRegen</c> weighted pick +
-    /// scatter), so the command re-arms the slot and lets that run; the C++ group-spawn redirect
-    /// (<c>m_lpvGroup</c>) is the deferred leader/cluster branch.</summary>
+    /// <summary>A Regen queued for a corpse that has left: off the map, but still its slot's monster.</summary>
+    private bool IsWaitingRegen(AiBinding b, Monster mon)
+        => b.Command.Kind == AiCommandKind.Regen && mon.Status == OsDisappear && SlotOf(mon) is { } slot && ReferenceEquals(slot.Live, mon);
+
+    /// <summary>C++ <c>CTAICmdRegen::ExecAI</c> (TAICmdRegen.cpp:31) — roll the spawn's probability and, on
+    /// success, bring the slot's monster back (a fresh type pick, position and vitals: <c>TryFillSlot</c>). A failed
+    /// roll completes the command and returns TRUE, so a looping binding tries again one spawn delay later; a
+    /// success returns FALSE without completing (as the C++). The group-spawn redirect (<c>m_lpvGroup</c>) is the
+    /// deferred leader/cluster branch.</summary>
+    /// <remarks>Fixed: the command only re-armed the slot for the regen sweep, which waited the spawn delay a
+    /// second time — and it never ran at all, because the corpse it belonged to was no longer on the map.</remarks>
     private bool ExecRegen(AiBinding b, Monster mon, uint eventHost, uint rhId, byte rhType)
     {
-        RearmSpawnSlot(mon.Id, _tickSeconds * 1000L);
-        return AiComplete(b, mon, eventHost, rhId, rhType);
+        if (SpawnOf(mon.Id) is not { } sp || SlotOf(mon) is not { } slot || !ReferenceEquals(slot.Live, mon)) return false;
+        long nowMs = _tickSeconds * 1000L;
+
+        if (SpawnRng.Next(100) >= sp.Def.Spawn.Prob) return AiComplete(b, mon, eventHost, rhId, rhType);
+
+        slot.Live = null;
+        if (!TryFillSlot(sp, slot, nowMs, rollProb: false))
+            slot.NextRegenMs = nowMs + sp.Def.Spawn.Delay;                  // missing chart data: the sweep retries
+        return false;
     }
 
     // ======================================================================================
