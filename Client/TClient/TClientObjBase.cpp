@@ -3087,7 +3087,7 @@ FLOAT CTClientObjBase::GetCullRANGE()
 			return TSTANDHIDE_SIGHT_DIST;
 	}
 
-	return CTClientGame::GetOBJRangeOption() * m_fRange;
+	return CTClientGame::GetViewRange() * CTClientGame::GetOBJRangeOption() * m_fRange;
 }
 
 FLOAT CTClientObjBase::GetCullDIST()
@@ -6406,24 +6406,29 @@ void CTClientObjBase::ApplyMatrix(CD3DDevice *pDevice)
 
 				LPD3DXMATRIX pInit = GetMeshMatrix();
 
-				pDATA->m_pAni->GetFrameMatrix(
-					m_pBone,
-					bBlend ? m_pBlend : NULL,
-					bBlend ? m_pBlendKEY : NULL,
-					m_pPivot,
-					m_vPosition, 0,
-					pANI->m_pANI->m_fLocalTime,
-					fBlendTime);
+				if(!ReuseBones( pDATA, pANI->m_pANI->m_fLocalTime, pTSUBDATA, pTSUBANI->m_pANI->m_fLocalTime, bBlend, pDATA->m_pAni->GetNodeCount() + 1))
+				{
+					pDATA->m_pAni->GetFrameMatrix(
+						m_pBone,
+						bBlend ? m_pBlend : NULL,
+						bBlend ? m_pBlendKEY : NULL,
+						m_pPivot,
+						m_vPosition, 0,
+						pANI->m_pANI->m_fLocalTime,
+						fBlendTime);
 
-				pTSUBDATA->m_pAni->GetFrameMatrix(
-					m_pBone,
-					NULL,
-					NULL,
-					m_pPivot,
-					m_pBone[m_bRootID],
-					m_bRootID,
-					pTSUBANI->m_pANI->m_fLocalTime,
-					0.0f);
+					pTSUBDATA->m_pAni->GetFrameMatrix(
+						m_pBone,
+						NULL,
+						NULL,
+						m_pPivot,
+						m_pBone[m_bRootID],
+						m_bRootID,
+						pTSUBANI->m_pANI->m_fLocalTime,
+						0.0f);
+
+					KeepBones( pDATA, pANI->m_pANI->m_fLocalTime, pTSUBDATA, pTSUBANI->m_pANI->m_fLocalTime, bBlend);
+				}
 
 				if (m_bUseSHADER)
 				{

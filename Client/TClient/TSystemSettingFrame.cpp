@@ -123,7 +123,9 @@ void CTSystemSettingFrame::UpdateUI( CD3DDevice *pDevice)
 
 	for(auto i=0; i<TSYSTEM_CHECK_COUNT; i++)
 		m_pTSYSCHECK[i]->Select((*m_pTSYSCHECKOPTION[i]) ? TRUE : FALSE);
-	m_pTRANGESLIDE->SetScrollPos( 100, INT(((*m_pTRANGEOPTION) - TMIN_RANGEOPTION) * 100.0f / (TMAX_RANGEOPTION - TMIN_RANGEOPTION)));
+	// The slider runs from the smallest object range to the largest one times the largest view range
+	FLOAT fRANGE = (*m_pTRANGEOPTION) * CTClientGame::GetViewRange();
+	m_pTRANGESLIDE->SetScrollPos( 100, INT((fRANGE - TMIN_RANGEOPTION) * 100.0f / (TMAX_RANGEOPTION * TMAX_VIEWRANGE - TMIN_RANGEOPTION) + 0.5f));
 
 	for(auto i=0; i<TSOUND_OPTION_COUNT; i++)
 	{
@@ -202,8 +204,7 @@ void CTSystemSettingFrame::OnMouseMove( UINT nFlags, CPoint pt)
 		int nRange;
 		int nPos;
 
-		m_pTRANGESLIDE->GetScrollPos( nRange, nPos);
-		(*m_pTRANGEOPTION) = TMIN_RANGEOPTION + (TMAX_RANGEOPTION - TMIN_RANGEOPTION) * FLOAT(nPos) / FLOAT(nRange);
+		SyncRange();
 
 		for( BYTE i=0; i<TSOUND_OPTION_COUNT; i++)
 		{
@@ -214,6 +215,28 @@ void CTSystemSettingFrame::OnMouseMove( UINT nFlags, CPoint pt)
 		CTachyonRes::m_MEDIA.ResetVolume(MEDIA_TSOUND);
 		CTachyonRes::m_MEDIA.ResetVolume(MEDIA_TMUSIC);
 	}
+}
+// The slider is read on every draw too: a fast drag can end without a last mouse move over the frame.
+HRESULT CTSystemSettingFrame::Render( DWORD dwTickCount)
+{
+	if(IsVisible())
+		SyncRange();
+
+	return ITInnerFrame::Render(dwTickCount);
+}
+// -------------------------------------------------------------------------------
+void CTSystemSettingFrame::SyncRange()
+{
+	int nRange;
+	int nPos;
+
+	m_pTRANGESLIDE->GetScrollPos( nRange, nPos);
+	if( nRange <= 0 )
+		return;
+
+	FLOAT fRANGE = TMIN_RANGEOPTION + (TMAX_RANGEOPTION * TMAX_VIEWRANGE - TMIN_RANGEOPTION) * FLOAT(nPos) / FLOAT(nRange);
+	(*m_pTRANGEOPTION) = min( fRANGE, TMAX_RANGEOPTION);
+	CTClientGame::SetViewRange(fRANGE / TMAX_RANGEOPTION);
 }
 // ===============================================================================
 void CTSystemSettingFrame::ShowComponent( BOOL bVisible)

@@ -531,8 +531,15 @@
 #define TOBJCELL_WIDTH					(128)
 #define TOBJCELL_COUNT					(16384)
 
-#define TDRAWCELL_COUNT					(361)
-#define TDRAWCELL_WIDTH					(19)
+#define TDRAWCELL_COUNT					(TDRAWCELL_WIDTH * TDRAWCELL_WIDTH)
+#define TDRAWCELL_WIDTH					(CTClientMAP::m_nTDrawWidth)
+#define TDRAWCELL_MAXCOUNT				(TDRAWCELL_MAXWIDTH * TDRAWCELL_MAXWIDTH)
+#define TDRAWCELL_MAXWIDTH				(61)
+#define TDRAWCELL_FULLWIDTH				(19)										// cells with NPCs, effects, sounds and collisions; wider cells hold meshes only
+
+#define TMIN_VIEWRANGE					((FLOAT) 1.0f)
+#define TMAX_VIEWRANGE					((FLOAT) 2.5f)
+#define TMAX_VIEWFOG					((FLOAT) 240.0f)							// the terrain is loaded at least 256 units around the camera target
 
 #define TWATERSTEP_SND					(10009)
 #define TDEFSTEP_SND					(10000)

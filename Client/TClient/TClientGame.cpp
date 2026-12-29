@@ -119,6 +119,7 @@ LPTEXTURESET CTClientGame::m_pTGROUNDTEX = NULL;
 CT3DVertex CTClientGame::m_vTRECTVB;
 BYTE CTClientGame::m_bTOPTIONLEVEL = TOPTIONLEVEL_HI;
 BYTE CTClientGame::m_bGroupMonNames = TRUE;
+FLOAT CTClientGame::m_fViewRange = 1.0f;
 FLOAT CTClientGame::m_fGroupMonNamesNear = 20.0f;
 FLOAT CTClientGame::m_fGroupMonNamesRatio = 0.5f;
 
@@ -1431,10 +1432,15 @@ HRESULT CTClientGame::Render( DWORD dwTickCount)
 	m_vMAP.m_bHouseMesh = m_pCtrlHost->m_bHouseMesh;
 	m_vMAP.m_dwHouseID = m_pCtrlHost->m_dwHouseID;
 
-	m_vMAP.ResetVisibleOBJ(
-		m_pDevice,
-		m_pCamera,
-		dwTickCount);
+	// ResetTMAP in ResetVisibleOBJ does this pass again after the camera moved: only one pass
+	// a frame (the collision lists of the last pass serve the scene ticks until then).
+	if(!m_bResetMAP)
+	{
+		m_vMAP.ResetVisibleOBJ(
+			m_pDevice,
+			m_pCamera,
+			dwTickCount);
+	}
 	TPERF_LAP("map visible");
 
 	while(dwTotal)
@@ -1822,6 +1828,16 @@ void CTClientGame::ResetTFOG( BYTE bWATER)
 				LerpTFOG( &vTFOG, pTFOG->m_vTLOCAL[i], fTIME);
 			}
 		}
+
+	// Push the fog back with the view range, no further than the loaded terrain
+	if( m_fViewRange > 1.0f && vTFOG.m_fEND > 0.0f && vTFOG.m_fEND < TMAX_VIEWFOG )
+	{
+		FLOAT fSCALE = min( m_fViewRange, TMAX_VIEWFOG / vTFOG.m_fEND);
+
+		vTFOG.m_fSTART *= fSCALE;
+		vTFOG.m_fEND *= fSCALE;
+		vTFOG.m_fDENSITY /= fSCALE;
+	}
 
 	if(bWATER)
 	{
@@ -2493,7 +2509,7 @@ void CTClientGame::RenderTSILHOUETTE()
 	CTClientCAM vTCAM;
 	vTCAM.InitCamera(
 		m_pDevice->m_pDevice,
-		TNOCULL_FACTOR * GetOBJRangeOption() * CTClientObjBase::m_fCamDist,
+		TNOCULL_FACTOR * GetViewRange() * GetOBJRangeOption() * CTClientObjBase::m_fCamDist,
 		(FLOAT) m_vMAP.m_pMAP->m_nTileLength * m_vMAP.m_pMAP->m_nUnitLength,
 		m_pCamera->m_fFOV,
 		INT(m_pCamera->m_fWidth),
@@ -3469,27 +3485,47 @@ void CTClientGame::RenderTSQUARE( LPD3DXVECTOR3 pPOS,
 		else
 			m_pDevice->m_pDevice->SetTransform( D3DTS_TEXTURE0, &vMAT);
 
-		for( BYTE i=0; i<bTILE; i++)
+		// One triangle list for the whole mark instead of a strip per tile: the grid's corners
+		// are computed once (same positions and heights as the tiles shared), two triangles per
+		// tile in the strip's order
+		static std::vector<PVERTEX> vGRID;
+		static std::vector<PVERTEX> vLIST;
+		FLOAT fStartX = 2.0f * FLOAT(INT(pPOS->x) / 2) - m_vMAP.m_pMAP->m_nTileLength * (bTILE / 2);
+		INT nSide = INT(bTILE) + 1;
+
+		vGRID.resize(nSide * nSide);
+		vLIST.resize(6 * INT(bTILE) * INT(bTILE));
+
+		for( INT i=0; i<nSide; i++)
 		{
-			fPosX = 2.0f * FLOAT(INT(pPOS->x) / 2) - m_vMAP.m_pMAP->m_nTileLength * (bTILE / 2);
+			FLOAT fZ = fPosZ + FLOAT(i * m_vMAP.m_pMAP->m_nTileLength);
 
-			for( BYTE j=0; j<bTILE; j++)
+			for( INT j=0; j<nSide; j++)
 			{
-				PVERTEX vDATA[4] = {
-					{								 fPosX, m_vMAP.m_pMAP->GetHeight(								 fPosX, pPOS->y,								fPosZ),								   fPosZ,	  FLOAT(j) / FLOAT(bTILE),	   FLOAT(i) / FLOAT(bTILE)},
-					{								 fPosX, m_vMAP.m_pMAP->GetHeight(								 fPosX, pPOS->y, fPosZ + m_vMAP.m_pMAP->m_nTileLength), fPosZ + m_vMAP.m_pMAP->m_nTileLength,	  FLOAT(j) / FLOAT(bTILE), FLOAT(i + 1) / FLOAT(bTILE)},
-					{ fPosX + m_vMAP.m_pMAP->m_nTileLength, m_vMAP.m_pMAP->GetHeight( fPosX + m_vMAP.m_pMAP->m_nTileLength, pPOS->y,								fPosZ),								   fPosZ, FLOAT(j + 1) / FLOAT(bTILE),	   FLOAT(i) / FLOAT(bTILE)},
-					{ fPosX + m_vMAP.m_pMAP->m_nTileLength, m_vMAP.m_pMAP->GetHeight( fPosX + m_vMAP.m_pMAP->m_nTileLength, pPOS->y, fPosZ + m_vMAP.m_pMAP->m_nTileLength), fPosZ + m_vMAP.m_pMAP->m_nTileLength, FLOAT(j + 1) / FLOAT(bTILE), FLOAT(i + 1) / FLOAT(bTILE)}};
+				FLOAT fX = fStartX + FLOAT(j * m_vMAP.m_pMAP->m_nTileLength);
+				PVERTEX vPOINT = { fX, m_vMAP.m_pMAP->GetHeight( fX, pPOS->y, fZ), fZ, FLOAT(j) / FLOAT(bTILE), FLOAT(i) / FLOAT(bTILE)};
 
-				m_pDevice->m_pDevice->DrawPrimitiveUP(
-					D3DPT_TRIANGLESTRIP, 2,
-					vDATA,
-					sizeof(PVERTEX));
-				fPosX += m_vMAP.m_pMAP->m_nTileLength;
+				vGRID[i * nSide + j] = vPOINT;
+			}
+		}
+
+		PVERTEX *pLIST = vLIST.data();
+		for( INT i=0; i<INT(bTILE); i++)
+			for( INT j=0; j<INT(bTILE); j++)
+			{
+				PVERTEX *p00 = &vGRID[i * nSide + j];
+				PVERTEX *p01 = p00 + nSide;
+
+				// the strip 0,1,2,3 draws (0,1,2) then (2,1,3)
+				*pLIST++ = p00[0]; *pLIST++ = p01[0]; *pLIST++ = p00[1];
+				*pLIST++ = p00[1]; *pLIST++ = p01[0]; *pLIST++ = p01[1];
 			}
 
-			fPosZ += m_vMAP.m_pMAP->m_nTileLength;
-		}
+		m_pDevice->m_pDevice->DrawPrimitiveUP(
+			D3DPT_TRIANGLELIST,
+			2 * INT(bTILE) * INT(bTILE),
+			vLIST.data(),
+			sizeof(PVERTEX));
 	}
 	else
 	{
@@ -26056,6 +26092,30 @@ BYTE CTClientGame::GetSNDOption()
 BYTE CTClientGame::GetBGMOption()
 {
 	return CT3DMusic::m_bON;
+}
+
+FLOAT CTClientGame::GetViewRange()
+{
+	return m_fViewRange;
+}
+
+// The object cells must cover the farthest cull range (no-cull objects at the max object range).
+// The terrain detail follows on the next map load.
+void CTClientGame::SetViewRange( FLOAT fViewRange)
+{
+	m_fViewRange = max( TMIN_VIEWRANGE, min( TMAX_VIEWRANGE, fViewRange));
+	int nWidth = TDRAWCELL_FULLWIDTH;
+
+	if( m_fViewRange > TMIN_VIEWRANGE )
+	{
+		FLOAT fRange = TNOCULL_FACTOR * TMAX_RANGEOPTION * FLOAT(2 * CELL_SIZE) * m_fViewRange;
+		nWidth = min( TDRAWCELL_MAXWIDTH, 2 * INT(ceilf(fRange / TOBJCELL_LENGTH)) + 1);
+	}
+
+	if(m_pINSTANCE)
+		m_pINSTANCE->m_vMAP.ResetTDrawWidth(nWidth);
+	else
+		CTClientMAP::m_nTDrawWidth = nWidth;
 }
 
 FLOAT CTClientGame::GetOBJRangeOption()

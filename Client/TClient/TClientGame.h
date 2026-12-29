@@ -58,6 +58,8 @@ public:
 
 	static FLOAT GetObjDETAILOption();
 	static FLOAT GetOBJRangeOption();
+	static FLOAT GetViewRange();
+	static void SetViewRange( FLOAT fViewRange);
 
 	static CString ToTimeString(DWORD dwTick);
 	static CString ToTimeOneString(DWORD dwTick);
@@ -87,6 +89,7 @@ public:
 	static TOPTION m_vTOPTION;									// Advenced game option
 	static BYTE m_bTOPTIONLEVEL;								// Advenced game option level
 	static BYTE m_bGroupMonNames;								// config.ini GroupMonNames: merge same-name monster labels
+	static FLOAT m_fViewRange;									// config.ini ViewRange: fog, object ranges and object cells x this (1 = original)
 	static FLOAT m_fGroupMonNamesNear;							// config.ini GroupMonNamesNear: closer than this (units) = always own label
 	static FLOAT m_fGroupMonNamesRatio;							// config.ini GroupMonNamesRatio: ground merge radius = ratio x distance to you
 

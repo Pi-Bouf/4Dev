@@ -30,6 +30,8 @@ public:
 	static LPTEXTURESET m_pTSiegeGodBall;
 	static LPTEXTURESET m_pTGodTower[3];
 
+	static int m_nTDrawWidth;											// object cells drawn around the camera target, from the view range
+
 	static FLOAT m_fMoveBound;
 	static FLOAT m_fGravity;
 
@@ -46,13 +48,15 @@ public:
 	TOBJBLOCK m_vBIGOBJ[9];
 	VTBSP m_vTBSP[9];
 
-	TOBJBLOCK m_vTOBJ[TDRAWCELL_COUNT];
-	TOBJBLOCK m_vTNPC[TDRAWCELL_COUNT];
-	TSFXBLOCK m_vTSFX[TDRAWCELL_COUNT];
-	TSNDBLOCK m_vTSND[TDRAWCELL_COUNT];
+	TOBJBLOCK m_vTOBJ[TDRAWCELL_MAXCOUNT];
+	TOBJBLOCK m_vTNPC[TDRAWCELL_MAXCOUNT];
+	TSFXBLOCK m_vTSFX[TDRAWCELL_MAXCOUNT];
+	TSNDBLOCK m_vTSND[TDRAWCELL_MAXCOUNT];
 
-	WORD m_vTCELL[TDRAWCELL_COUNT];
-	BYTE m_vLOCK[TDRAWCELL_COUNT];
+	WORD m_vTCELL[TDRAWCELL_MAXCOUNT];
+	BYTE m_vLOCK[TDRAWCELL_MAXCOUNT];
+	BYTE m_vFULL[TDRAWCELL_MAXCOUNT];
+	BYTE m_bTCELLRESET;
 	BYTE m_vUNIT[9];
 
 public:
@@ -260,13 +264,17 @@ public:
 		LPTOBJBLOCK pTOBJ,
 		LPTOBJBLOCK pTNPC,
 		LPTSFXBLOCK pTSFX,
-		LPTSNDBLOCK pTSND);
+		LPTSNDBLOCK pTSND,
+		BYTE bTOBJ = TRUE,
+		BYTE bTFULL = TRUE);
 
 	void ClearMAPOBJ(
 		LPTOBJBLOCK pTOBJ,
 		LPTOBJBLOCK pTNPC,
 		LPTSFXBLOCK pTSFX,
-		LPTSNDBLOCK pTSND);
+		LPTSNDBLOCK pTSND,
+		BYTE bTOBJ = TRUE,
+		BYTE bTFULL = TRUE);
 
 	void CheckMAPOBJ(
 		CD3DDevice *pDevice,
@@ -365,6 +373,8 @@ public:
 		CTClientObjBase *pTOBJ,
 		CTClientCAM *pCamera);
 	BYTE HasEXTCell( LPD3DXVECTOR3 pPOS);
+	BYTE IsFullTCELL( int nIndex);
+	void ResetTDrawWidth( int nWidth);
 
 	BYTE PtInSHADOW(
 		FLOAT fPosX,
@@ -415,7 +425,8 @@ public:
 		CD3DDevice *pDevice,
 		CTClientObjBase *pTOBJ,
 		CTClientCAM *pCamera,
-		DWORD dwTick);
+		DWORD dwTick,
+		BYTE bTCOLL = TRUE);
 
 	void ResetVisibleOBJ(
 		CD3DDevice *pDevice,

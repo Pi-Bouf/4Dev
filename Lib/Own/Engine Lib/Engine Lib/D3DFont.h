@@ -54,6 +54,7 @@ protected:
 
 public:
 	void SetFont( CFont *pFont);
+	CFont *GetFont() { return m_pFont; }
 	void Release();
 
 	void MakeText(

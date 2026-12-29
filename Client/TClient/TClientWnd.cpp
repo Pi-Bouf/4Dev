@@ -885,7 +885,7 @@ void CTClientWnd::Render()
 
 		if( m_MainGame.m_vKEY.m_dwTick != dwPrevTick)
 		{
-			CTachyonMesh::m_fLevelFactor = CTClientGame::GetObjDETAILOption();
+			CTachyonMesh::m_fLevelFactor = CTClientGame::GetViewRange() * CTClientGame::GetObjDETAILOption();
 			point = CTachyonInput::GetCursorPos();
 
 
@@ -1493,7 +1493,7 @@ void CTClientWnd::InitResource( CString strGroupID,
 		m_Device.m_option.m_dwScreenX,
 		m_Device.m_option.m_dwScreenY);
 
-	CTachyonHUGEMAP::m_nLODBound = 96;
+	CTachyonHUGEMAP::m_nLODBound = INT(96.0f * CTClientGame::GetViewRange());
 	CTachyonHUGEMAP::m_nDiffuseCount = DEF_DIFFUSECNT;
 	CTachyonHUGEMAP::m_nMaxLength = DEF_MAXLENGTH;
 	CTachyonHUGEMAP::m_nMaxLevel = DEF_MAXLEVEL;

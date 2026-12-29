@@ -866,6 +866,11 @@ void CTClientApp::LoadStdProfileSettings()
 		_T("GroupMonNamesRatio"),
 		_T("0.5"))));
 
+	CTClientGame::SetViewRange(FLOAT(atof(GetProfileString(
+		_T("Settings"),
+		_T("ViewRange"),
+		_T("1.0")))));
+
 	CTClientGame::m_vTOPTION.m_bAutoHelp = (BYTE) GetProfileInt(
 		_T("Settings"),
 		_T("AUTOHELP"),
@@ -1186,6 +1191,13 @@ void CTClientApp::SaveStdProfileSettings()
 	WriteProfileString(
 		_T("Settings"),
 		_T("OBJRange"),
+		strValue);
+
+	strValue.Format( _T("%f"), CTClientGame::m_fViewRange);
+
+	WriteProfileString(
+		_T("Settings"),
+		_T("ViewRange"),
 		strValue);
 }
 

@@ -1727,6 +1727,7 @@ namespace bgfx { namespace d3d11
 			bx::dlclose(m_agsDll);
 			m_agsDll = NULL;
 
+			invalidateBoundStage();
 			m_deviceCtx->ClearState();
 			m_deviceCtx->Flush();
 
@@ -2500,6 +2501,7 @@ namespace bgfx { namespace d3d11
 			else if (suspended)
 			{
 				m_deviceCtx->Flush();
+				invalidateBoundStage();
 				m_deviceCtx->ClearState();
 				m_dxgi.trim();
 				suspend(m_device);
@@ -2566,6 +2568,7 @@ namespace bgfx { namespace d3d11
 				preReset();
 
 				m_deviceCtx->Flush();
+				invalidateBoundStage();
 				m_deviceCtx->ClearState();
 
 				if (mainFrameBuffer().isSwapChain() )
@@ -2694,6 +2697,8 @@ namespace bgfx { namespace d3d11
 
 		void setFrameBuffer(FrameBufferHandle _fbh, bool _msaa = true, bool _needPresent = true)
 		{
+			// A texture bound as a shader resource is unbound by D3D when it becomes a target
+			invalidateBoundStage();
 			resolveFrameBuffer(_fbh);
 
 			if (!isValid(_fbh) )
@@ -3215,6 +3220,7 @@ namespace bgfx { namespace d3d11
 
 			ID3D11DeviceContext* deviceCtx = m_deviceCtx;
 
+			invalidateBoundStage();
 			deviceCtx->VSSetShaderResources(0, maxTextureSamplers, s_zero.m_srv);
 			deviceCtx->VSSetSamplers(0, maxTextureSamplers, s_zero.m_sampler);
 
@@ -3246,10 +3252,40 @@ namespace bgfx { namespace d3d11
 
 			ID3D11DeviceContext* deviceCtx = m_deviceCtx;
 
-			deviceCtx->VSSetShaderResources(0, maxTextureSamplers, m_textureStage.m_srv);
-			deviceCtx->VSSetSamplers(0, maxTextureSamplers, m_textureStage.m_sampler);
+			// Only the slots that differ from what the context already holds are sent: binding
+			// all 16 slots of both stages (and the UAVs) on every draw cost the driver a lot.
+			uint32_t first = maxTextureSamplers;
+			uint32_t last  = 0;
+			bool uavChanged = !m_boundStageValid;
 
-			if (m_featureLevel > D3D_FEATURE_LEVEL_11_0)
+			for (uint32_t ii = 0; ii < maxTextureSamplers; ++ii)
+			{
+				if (!m_boundStageValid
+				||  m_boundStage.m_srv[ii]     != m_textureStage.m_srv[ii]
+				||  m_boundStage.m_sampler[ii] != m_textureStage.m_sampler[ii])
+				{
+					first = bx::min(first, ii);
+					last  = ii + 1;
+				}
+
+				uavChanged |= m_boundStage.m_uav[ii] != m_textureStage.m_uav[ii];
+			}
+
+			m_boundStage = m_textureStage;
+			m_boundStageValid = true;
+
+			if (first < last)
+			{
+				const uint32_t num = last - first;
+
+				deviceCtx->VSSetShaderResources(first, num, &m_textureStage.m_srv[first]);
+				deviceCtx->VSSetSamplers(first, num, &m_textureStage.m_sampler[first]);
+				deviceCtx->PSSetShaderResources(first, num, &m_textureStage.m_srv[first]);
+				deviceCtx->PSSetSamplers(first, num, &m_textureStage.m_sampler[first]);
+			}
+
+			if (uavChanged
+			&&  m_featureLevel > D3D_FEATURE_LEVEL_11_0)
 			{
 				deviceCtx->OMSetRenderTargetsAndUnorderedAccessViews(
 					  D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL
@@ -3261,13 +3297,18 @@ namespace bgfx { namespace d3d11
 					, NULL
 					);
 			}
+		}
 
-			deviceCtx->PSSetShaderResources(0, maxTextureSamplers, m_textureStage.m_srv);
-			deviceCtx->PSSetSamplers(0, maxTextureSamplers, m_textureStage.m_sampler);
+		// The context's bindings were changed or dropped behind commitTextureStage's back
+		// (new render target, cleared state, compute pass): send every slot next time.
+		void invalidateBoundStage()
+		{
+			m_boundStageValid = false;
 		}
 
 		void invalidateTextureStage()
 		{
+			invalidateBoundStage();
 			m_textureStage.clear();
 			commitTextureStage();
 		}
@@ -3979,6 +4020,8 @@ namespace bgfx { namespace d3d11
 		TextVideoMem m_textVideoMem;
 
 		TextureStage m_textureStage;
+		TextureStage m_boundStage;
+		bool m_boundStageValid = false;
 
 		ProgramD3D11* m_currentProgram;
 
@@ -6778,6 +6821,7 @@ namespace bgfx { namespace d3d11
 		}
 
 		updateNativeWindow();
+		invalidateBoundStage();
 
 		if (updateResolution(_render->m_mainSwapChain, _render->m_reset) )
 		{
@@ -6977,6 +7021,7 @@ namespace bgfx { namespace d3d11
 						deviceCtx->IASetVertexBuffers(0, 2, s_zero.m_buffer, s_zero.m_zero, s_zero.m_zero);
 						deviceCtx->IASetIndexBuffer(NULL, DXGI_FORMAT_R16_UINT, 0);
 
+						invalidateBoundStage();
 						deviceCtx->VSSetShaderResources(0, maxTextureSamplers, s_zero.m_srv);
 						deviceCtx->PSSetShaderResources(0, maxTextureSamplers, s_zero.m_srv);
 

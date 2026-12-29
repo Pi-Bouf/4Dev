@@ -175,6 +175,11 @@ public:
 	CD3DFont* m_pTipFont;
 	CD3DFont* m_pFont;
 
+	// One font per text line after the first (a CD3DFont keeps only its last text,
+	// so lines sharing m_pFont were drawn again with GDI+ every frame)
+	std::vector<CD3DFont*> m_vLINEFONT;
+	CD3DFont* GetLineFont( INT iLine);
+
 	CGDIFont* m_pTipGDIFont;
 	CGDIFont* m_pGDIFont;
 

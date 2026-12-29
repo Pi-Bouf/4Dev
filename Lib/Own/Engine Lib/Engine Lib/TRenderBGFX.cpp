@@ -19,6 +19,7 @@
 #include <TRenderDevice.h>
 #include "TThread.h"
 #include "TPerfLap.h"
+#include "TSampler.h"
 #include "TString.h"
 #include "TFile.h"
 
@@ -403,6 +404,7 @@ namespace
 		std::vector<bgfx::VertexBufferHandle> m_vVB;
 		std::vector<bgfx::IndexBufferHandle> m_vIB;
 		std::vector<bgfx::DynamicVertexBufferHandle> m_vDVB;
+		std::vector<bgfx::DynamicIndexBufferHandle> m_vDIB;
 		std::vector<bgfx::FrameBufferHandle> m_vFB;
 	};
 
@@ -442,10 +444,14 @@ namespace
 		for( size_t i=0; i<vPENDING.m_vDVB.size(); i++)
 			bgfx::destroy(vPENDING.m_vDVB[i]);
 
+		for( size_t i=0; i<vPENDING.m_vDIB.size(); i++)
+			bgfx::destroy(vPENDING.m_vDIB[i]);
+
 		vPENDING.m_vTEXTURE.clear();
 		vPENDING.m_vVB.clear();
 		vPENDING.m_vIB.clear();
 		vPENDING.m_vDVB.clear();
+		vPENDING.m_vDIB.clear();
 		vPENDING.m_vFB.clear();
 	}
 
@@ -1508,9 +1514,68 @@ namespace
 		~CTIndexBufferBGFX()
 		{
 			DeferDestroy( Pending().m_vIB, m_hBuffer, m_dwGeneration);
+			DeferDestroy( Pending().m_vDIB, m_hDynamic, m_dwDynGeneration);
 		}
 
 		BOOL Is32() { return m_vDESC.Format == D3DFMT_INDEX32; }
+
+		// Like the vertex buffers: a buffer that changes keeps one GPU copy, updated with the
+		// bytes written since; FALSE when that copy was already drawn from in this frame (the
+		// draw then copies its indices into a transient buffer).
+		BOOL GetDynamicHandle( bgfx::DynamicIndexBufferHandle *pHandle)
+		{
+			UINT nIndexSize = Is32() ? 4 : 2;
+			UINT nCount = UINT(m_vDATA.size() / nIndexSize);
+
+			if( !bgfx::isValid(m_hDynamic) || m_dwDynGeneration != g_dwGeneration )
+			{
+				if(!nCount)
+					return FALSE;
+
+				m_hDynamic = bgfx::createDynamicIndexBuffer( bgfx::copy( &m_vDATA[0], nCount * nIndexSize), Is32() ? BGFX_BUFFER_INDEX32 : BGFX_BUFFER_NONE);
+				m_dwDynGeneration = g_dwGeneration;
+				m_nBegin = m_nEnd = 0;
+				g_vPERF.m_nBufCreate++;
+
+				if(!bgfx::isValid(m_hDynamic))
+					return FALSE;
+			}
+			else if( m_nBegin < m_nEnd )
+			{
+				if( m_dwDynFrame == g_dwFrame )
+					return FALSE;
+
+				UINT nFirst = m_nBegin / nIndexSize;
+				UINT nLast = TMin( nCount, (m_nEnd + nIndexSize - 1) / nIndexSize);
+
+				if( nFirst < nLast )
+				{
+					bgfx::update( m_hDynamic, nFirst, bgfx::copy( &m_vDATA[nFirst * nIndexSize], (nLast - nFirst) * nIndexSize));
+					g_vPERF.m_qwUpdate += (nLast - nFirst) * nIndexSize;
+				}
+
+				m_nBegin = m_nEnd = 0;
+			}
+
+			m_dwDynFrame = g_dwFrame;
+			*pHandle = m_hDynamic;
+
+			return TRUE;
+		}
+
+		void OnWrite( UINT nBegin, UINT nEnd) override
+		{
+			if( m_nBegin < m_nEnd )
+			{
+				m_nBegin = TMin( m_nBegin, nBegin);
+				m_nEnd = TMax( m_nEnd, nEnd);
+			}
+			else
+			{
+				m_nBegin = nBegin;
+				m_nEnd = nEnd;
+			}
+		}
 
 		bgfx::IndexBufferHandle GetHandle()
 		{
@@ -1530,6 +1595,13 @@ namespace
 	private:
 		bgfx::IndexBufferHandle m_hBuffer;
 		DWORD m_dwGeneration;
+
+		// The dynamic copy; the bytes m_nBegin to m_nEnd changed since its last update
+		bgfx::DynamicIndexBufferHandle m_hDynamic = BGFX_INVALID_HANDLE;
+		DWORD m_dwDynGeneration = 0;
+		DWORD m_dwDynFrame = 0;
+		UINT m_nBegin = 0;
+		UINT m_nEnd = 0;
 	};
 
 
@@ -2148,6 +2220,23 @@ namespace
 				}
 				m_bHighlight = m_nHighlight > 0;
 
+				sprintf_s( vFILE, "%stclient-bgfx-bench.flag", vPATH);
+				m_bBench = TFileExists(vFILE);
+
+				// Diagnostics: %TEMP%	client-prof.flag samples this thread for the seconds it holds
+				// (default 10), see TSampler.h.
+				sprintf_s( vFILE, "%stclient-prof.flag", vPATH);
+				if( (pFLAG = TFileOpen( vFILE, "r")) != NULL )
+				{
+					int nSeconds = 10;
+
+					if( fscanf_s( pFLAG, "%d", &nSeconds) != 1 || nSeconds < 1 || nSeconds > 120 )
+						nSeconds = 10;
+					fclose(pFLAG);
+					TFileDelete(vFILE);
+					TSamplerStart(DWORD(nSeconds));
+				}
+
 				// Diagnostics: %TEMP%\tclient-bgfx-test.flag holds performance tests (bits): 1 a 1x1
 				// scissor (no pixels), 2 no anisotropy, 4 no skinned draws, 8 no blending.
 				sprintf_s( vFILE, "%stclient-bgfx-test.flag", vPATH);
@@ -2534,12 +2623,15 @@ namespace
 				return Skip("DIP streams");
 
 			const BYTE *pIndex = &m_pINDEX->m_vDATA[startIndex * nIndexSize];
+			bgfx::DynamicIndexBufferHandle hDynamic;
 
 			if( Type == D3DPT_TRIANGLEFAN )
 			{
 				if(!SetFanIndices( nCount, pIndex, b32))
 					return Skip("DIP fan");
 			}
+			else if( m_pINDEX->m_bDynamic && m_pINDEX->GetDynamicHandle(&hDynamic) )
+				bgfx::setIndexBuffer( hDynamic, startIndex, nCount);
 			else if(m_pINDEX->m_bDynamic)
 			{
 				if( bgfx::getAvailTransientIndexBuffer( nCount, b32 ? true : false) < nCount )
@@ -2840,6 +2932,7 @@ namespace
 			TEXTURE_STAGES = 8,
 			SHADER_STAGES = 4,
 			STREAMS = 4,
+			DEPTHBIAS_SCALE = 16,	// D3DRS_DEPTHBIAS margin over the shader's rounding (SetVertexUniforms)
 			MAX_WORLD = 256,
 			MAX_LIGHTS = 8,
 			VS_PARAMS = 9,
@@ -3514,7 +3607,10 @@ namespace
 			SetVec4( &vVS[8], m_vRS[D3DRS_COLORVERTEX] ? 1.0f : 0.0f, m_vRS[D3DRS_SPECULARENABLE] ? 1.0f : 0.0f, 0.0f, m_vMATERIAL.Power);
 			ColorToVec4( m_vRS[D3DRS_AMBIENT], &vVS[12]);
 			SetVec4( &vVS[16], FLOAT(m_vVIEWPORT.X), FLOAT(m_vVIEWPORT.Y), FLOAT(TMax( 1U, m_vVIEWPORT.Width)), FLOAT(TMax( 1U, m_vVIEWPORT.Height)));
-			SetVec4( &vVS[20], m_vVIEWPORT.MinZ, m_vVIEWPORT.MaxZ, m_bHomogeneousDepth ? 1.0f : 0.0f, DWToFloat(m_vRS[D3DRS_DEPTHBIAS]));
+			// The bias is applied in the vertex shader, where the depths of two draws over the
+			// same vertices differ by a few float steps (D3D9's fixed function gave both the same
+			// depth): the engine's tiny biases (1e-7, for the ground marks) need a margin to win.
+			SetVec4( &vVS[20], m_vVIEWPORT.MinZ, m_vVIEWPORT.MaxZ, m_bHomogeneousDepth ? 1.0f : 0.0f, DWToFloat(m_vRS[D3DRS_DEPTHBIAS]) * DEPTHBIAS_SCALE);
 			SetVec4( &vVS[24], fFogMode, DWToFloat(m_vRS[D3DRS_FOGSTART]), DWToFloat(m_vRS[D3DRS_FOGEND]), DWToFloat(m_vRS[D3DRS_FOGDENSITY]));
 			SetVec4( &vVS[28], m_vRS[D3DRS_RANGEFOGENABLE] ? 1.0f : 0.0f, m_vRS[D3DRS_FOGENABLE] ? 1.0f : 0.0f, m_bFlipY ? 1.0f : 0.0f, 0.0f);
 			SetVec4( &vVS[32], m_vCAMERA.x, m_vCAMERA.y, m_vCAMERA.z, 1.0f);
@@ -3696,7 +3792,10 @@ namespace
 			for( int i=0; i<SHADER_STAGES; i++)
 			{
 				vPS[12 + i] = m_vSTAGEBOUND[i] ? 1.0f : 0.0f;
-				vPS[16 + i] = DWToFloat(m_vSAMP[i][D3DSAMP_MIPMAPLODBIAS]);
+				// D3DTEXF_NONE reads the top level only; bgfx samplers always use the mipmaps, so
+				// the bias pulls the level down to 0 (the blurred borders of the small levels
+				// streaked out of the clamped ground marks)
+				vPS[16 + i] = m_vSAMP[i][D3DSAMP_MIPFILTER] == D3DTEXF_NONE ? -16.0f : DWToFloat(m_vSAMP[i][D3DSAMP_MIPMAPLODBIAS]);
 				ColorToVec4( m_vTSS[i][D3DTSS_CONSTANT], &vPS[20 + i * 4]);
 			}
 			SendUniform( m_vPSU, vPS, PS_PARAMS);
@@ -4089,6 +4188,26 @@ namespace
 				nLength += sprintf_s( v.m_vLINE[4] + nLength, sizeof(v.m_vLINE[4]) - nLength, " | %s %.0f", vLAPS.m_vCOUNTNAME[j], double(vLAPS.m_vCOUNT[j]) / fCount);
 			memset( vLAPS.m_vCOUNT, 0, sizeof(vLAPS.m_vCOUNT));
 
+			// Diagnostics: while %TEMP%	client-bgfx-bench.flag exists, every overlay update is
+			// appended to %TEMP%	client-bgfx-bench.txt.
+			if(m_bBench)
+			{
+				char vPATH[MAX_PATH];
+				char vFILE[MAX_PATH];
+
+				GetTempPathA( MAX_PATH, vPATH);
+				sprintf_s( vFILE, "%stclient-bgfx-bench.txt", vPATH);
+				FILE *pBENCH = TFileOpen( vFILE, "at");
+
+				if(pBENCH)
+				{
+					fprintf( pBENCH, "%lu | views %u draws %u (fast %u) skipped %u\n  %s\n  %s\n  %s\n  %s\n  %s\n",
+						GetTickCount(), m_nView + 1, m_nDraws, m_nFastDraws, m_nSkipped,
+						v.m_vLINE[0], v.m_vLINE[1], v.m_vLINE[2], v.m_vLINE[3], v.m_vLINE[4]);
+					fclose(pBENCH);
+				}
+			}
+
 			memset( v.m_vVIEWGPU, 0, sizeof(v.m_vVIEWGPU));
 			memset( v.m_vVIEWDRAW, 0, sizeof(v.m_vVIEWDRAW));
 			v.m_nStart = nNow;
@@ -4384,6 +4503,7 @@ namespace
 		BOOL m_bHighlight;
 		int m_nHighlight;
 		int m_nPerfTest = 0;
+		BOOL m_bBench = FALSE;
 		UINT m_nDraws;
 		UINT m_nFastDraws;
 		UINT m_nSkipped;
