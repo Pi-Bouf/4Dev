@@ -147,7 +147,11 @@ public sealed partial class MapService
             {
                 if (slot.Live is not null || nowMs < slot.NextRegenMs) continue;
                 // Prob-gate the regen, then fill; on a failed roll OR missing chart data, reschedule one delay on.
-                if (!TryFillSlot(sp, slot, nowMs, rollProb: true)) slot.NextRegenMs = nowMs + sp.Def.Spawn.Delay;
+                // A spawn with no delay gets its one roll (C++ Initialize runs the Regen once and drops its result):
+                // retrying it every tick made its rare monsters certain. One with a delay retries — the C++ never
+                // does, which loses a rare monster whose boot roll failed until the next restart (a C++ bug).
+                if (!TryFillSlot(sp, slot, nowMs, rollProb: true))
+                    slot.NextRegenMs = sp.Def.Spawn.Delay == 0 ? long.MaxValue : nowMs + sp.Def.Spawn.Delay;
             }
         }
         Array.Clear(_regenSnapshot, 0, count);   // don't keep removed spawn points alive until the next tick
@@ -329,6 +333,13 @@ public sealed partial class MapService
     {
         byte slotIdx = (byte)(mon.Id & 0xFF);
         return SpawnOf(mon.Id) is { } sp && slotIdx < sp.Slots.Length ? sp.Slots[slotIdx] : null;
+    }
+
+    /// <summary>C++ <c>pSpawn-&gt;m_bStatus = MONSPAWN_SUSPEND</c> on a spawn already out (the war and mission phases
+    /// do it to their zone's spawns): its corpses stay until it is released.</summary>
+    public void SuspendSpawn(ushort spawnId, byte channel, bool suspend)
+    {
+        foreach (var sp in _spawns.Where(p => p.Def.Spawn.Id == spawnId && p.Channel == channel)) sp.Suspended = suspend;
     }
 
     /// <summary>C++ <c>CTAICmdRemove::ExecAI</c> (TAICmdRemove.cpp:31-50): the monster is taken out of its spawn for

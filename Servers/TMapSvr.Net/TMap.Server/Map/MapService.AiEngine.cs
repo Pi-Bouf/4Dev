@@ -95,13 +95,16 @@ public sealed partial class MapService
 
     /// <summary>
     /// C++ <c>CTMapSvrModule::DoAICMD</c> (TMapSvr.cpp:6677) — run a bound command now, or queue it for its
-    /// delay. The C++ special-case is preserved: a removal-flagged monster's <c>AC_LEAVE</c> is forced to a
-    /// 1 ms delay so it always goes through the scheduler rather than running inline.
+    /// delay. The C++ special-case is preserved: the <c>AC_LEAVE</c> of a monster whose chart row has
+    /// <c>bRemove</c> (<c>m_pMON-&gt;m_bRemove</c>, not the monster's own flag) is forced to a 1 ms delay, so its
+    /// corpse goes at once instead of after the chart's delay (here: on the next tick).
     /// </summary>
+    /// <remarks>Fixed: the port tested the monster's own <c>Remove</c> (a quest cleanup) and never loaded the
+    /// chart column, so the 188 <c>bRemove</c> monsters kept a 45 s corpse.</remarks>
     private void DoAiCmd(AiBinding binding, Monster mon, uint eventHost, uint rhId, byte rhType)
     {
         uint delay = AiGetDelay(binding, mon);
-        if (mon.Remove && binding.Command.Kind == AiCommandKind.Leave) delay = 1;
+        if (ChartRemove(mon) && binding.Command.Kind == AiCommandKind.Leave) delay = 1;
 
         if (delay != 0)
         {
@@ -218,7 +221,7 @@ public sealed partial class MapService
             // CTAICmdRegen: only a despawned slot regenerates.
             AiCommandKind.Regen => mon.Status == OsDisappear && !mon.Remove,
             // CTAICmdLeave: a corpse leaves unless its spawn is suspended and the monster isn't force-removed.
-            AiCommandKind.Leave => mon.Status == OsDead && (!SpawnSuspendedOf(mon) || mon.Remove),
+            AiCommandKind.Leave => mon.Status == OsDead && (!SpawnSuspendedOf(mon) || ChartRemove(mon)),
             // CTAICmdSetHost: acquire only while idle and alive.
             AiCommandKind.SetHost => mon.Mode != MtBattle && mon.Status != OsDead,
             AiCommandKind.ChkHost => mon.Status == OsWakeup,
@@ -714,7 +717,13 @@ public sealed partial class MapService
     private uint SpawnDelayOf(Monster mon) =>
         SpawnById((ushort)(mon.Id >> 16))?.Spawn.Delay ?? 0u;
 
-    /// <summary>C++ <c>m_pSPAWN-&gt;m_bStatus == MONSPAWN_SUSPEND</c> — a suspended spawn holds its corpses.
-    /// Spawn suspension (battle-zone events) is not ported, so no spawn is suspended.</summary>
-    private static bool SpawnSuspendedOf(Monster mon) => false;
+    /// <summary>C++ <c>m_pSPAWN-&gt;m_bStatus == MONSPAWN_SUSPEND</c> — a suspended spawn (a territory at war, a
+    /// mission) holds its corpses until it is released.</summary>
+    /// <remarks>Fixed: this was a stub returning false, so once the chart's Leave ran (M1) a guard killed during
+    /// a war left and came back after its spawn delay, mid-war.</remarks>
+    private bool SpawnSuspendedOf(Monster mon) => SpawnOf(mon.Id) is { Suspended: true };
+
+    /// <summary>C++ <c>m_pMON-&gt;m_bRemove</c> — the monster's chart row says its corpse does not stay.</summary>
+    private bool ChartRemove(Monster mon) =>
+        _templates.MonsterTemplates.TryGetValue(mon.ChartId, out var t) && t.Remove != 0;
 }

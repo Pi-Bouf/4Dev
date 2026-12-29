@@ -1848,6 +1848,13 @@ C++ trees. Open questions for players are in [`../OPEN_QUESTIONS.md`](../OPEN_QU
   of maps 3–17, 2200 and 2201 — stay empty until a restart, as in the C++ (was: back at once). A corpse waits only for a
   party lottery draw (`m_bMaxRouting`) and one pass for a looter; unlooted items go with it. Tests `MonsterRespawnTests`
   (6); TBot `respawn` 5/5 live.
+  A second line-by-line pass (Leave, Regen, Remove, `Initialize`, `DoAICMD`, and the `CS_ADDMON_ACK` /
+  `CS_DELMON_ACK` bytes — identical but for `GetColor`, still sent as 0) fixed three more: a suspended spawn (a
+  territory at war, a mission) keeps its corpses again — the check was a stub, so with the chart's Leave running a
+  guard killed mid-war came back after its delay; `TMONSTERCHART.bRemove` is loaded (188 monsters: their Leave gets
+  the C++ 1 ms delay, so no lootable corpse, and runs even on a suspended spawn — the port tested the monster's own
+  quest flag instead); and a spawn with no delay gets one roll at boot like the C++ (644 rare dungeon spawns were
+  retried every second, so always there). Tests +4.
 - **M2 — monster combat (to do).** Monster skills are resolved as plain physical melee (no magic, skill multipliers or
   debuffs; heals and buffs on monsters dropped); a monster always opens with its first skill (no range / reuse choice,
   `CS_MONSETSKILL_ACK` never sent, `wMinRange`/`wMaxRange`/`wPrevActiveID`/`wTriggerID` unloaded); `CheckAttack` ignores
@@ -1859,9 +1866,11 @@ C++ trees. Open questions for players are in [`../OPEN_QUESTIONS.md`](../OPEN_QU
   no taunt / lure (`SDT_CHANGETARGET`, `SDT_LEAD`); `bIsSelf` is loaded but not copied to spawned monsters.
 - **M4 — smaller (to do).** Hunt quests key on the chart id instead of `wKind`; death transformation (`wTransSkillID`);
   the keeper's colour change; party loot chief / order modes and the money split; the occupied zone's country on
-  respawn; suspended spawns keep their corpses; summon skill-use checks.
+  respawn; summon skill-use checks; a released war spawn despawns its live monsters (the C++ `AT_DEAD` only takes
+  its corpses).
 - **C++ bugs not to copy:** negative aggro stored into a DWORD (`SetAggro`), `Recover` dropping the damage owner's id,
-  Regen crashing or stalling on missing chart rows, 5.0's dead roam check (`TAICmdRoam.cpp:52`); and the aid-country
+  Regen crashing or stalling on missing chart rows, a failed boot roll never retried on a spawn with a delay
+  (`Initialize` drops the Regen's result: 348 rare monsters lost until a restart), 5.0's dead roam check (`TAICmdRoam.cpp:52`); and the aid-country
   switch OLD began is unfinished in 5.0 (`TMonster.cpp:103/214/2031`, `TAICmdChgHost.cpp:41`).
 
 ## Genuinely N/A here (no behaviour to add single-map)

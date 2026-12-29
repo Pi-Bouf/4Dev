@@ -34,11 +34,11 @@ public class MonsterRespawnTests
     }
 
     // One slot (spawn 7) of a MaxHP-10 / DP-100 monster at (100,100), run by the chart's script.
-    private static TemplateStore Store(uint delay, byte prob = 100)
+    private static TemplateStore Store(uint delay, byte prob = 100, byte chartRemove = 0)
     {
         const ushort monId = 500, attrId = 900; const byte level = 5;
         var t = new TemplateStore();
-        t.MonsterTemplates[monId] = new MonsterTemplate(monId, level, attrId);
+        t.MonsterTemplates[monId] = new MonsterTemplate(monId, level, attrId, Remove: chartRemove);
         t.MonAttrs[TemplateStore.MonAttrKey(attrId, level)] = new MonAttrRow(attrId, level, 10, 50, 100);
         t.MonsterSpawns.Add(new MonsterSpawnDef(
             new MonSpawnRow(Id: 7, MapId: 0, PosX: 100, PosY: 0, PosZ: 100, Dir: 0, Country: 0,
@@ -154,6 +154,56 @@ public class MonsterRespawnTests
         await Ticks(h, 4);
         Assert.Null(h.State.FindMonster(MonId));
         await Ticks(h, 1);                                        // 55: the looping Regen rolls again
+        Assert.NotNull(h.State.FindMonster(MonId));
+    }
+
+    [Fact]
+    public async Task ASuspendedSpawn_KeepsItsCorpseUntilReleased()
+    {
+        var h = new MapTestHarness(Store(delay: 5000));
+        var corpse = await Kill(h);
+        h.Service.SuspendSpawn(7, 1, true);                       // a territory at war
+
+        await Ticks(h, 120);
+        Assert.Same(corpse, h.State.FindMonster(MonId));          // fixed: it left at 45 s and came back mid-war
+    }
+
+    [Fact]
+    public async Task AChartRemoveMonster_LeavesNoCorpse()
+    {
+        var h = new MapTestHarness(Store(delay: 5000, chartRemove: 1));
+        var corpse = await Kill(h);
+        h.Service.SuspendSpawn(7, 1, true);                       // C++: its Leave runs even then
+
+        await Ticks(h, 1);
+        Assert.Null(h.State.FindMonster(MonId));                  // fixed: TMONSTERCHART.bRemove was not loaded
+        await Ticks(h, 5);
+        Assert.NotNull(h.State.FindMonster(MonId));               // the monster's own Remove is not set: it respawns
+    }
+
+    [Fact]
+    public async Task ASpawnWithNoDelay_GetsOneRollAtBoot()
+    {
+        var h = new MapTestHarness(Store(delay: 0, prob: 50));
+        h.Service.SpawnRng = new ScriptedRolls(99, 0, 0, 0);      // the boot roll fails, every later one would pass
+        h.Service.InitMonsterSpawns();
+
+        h.Service.RunMonsterRegen(0);
+        Assert.Null(h.State.FindMonster(MonId));
+        await Ticks(h, 30);
+        Assert.Null(h.State.FindMonster(MonId));                  // fixed: it rolled again every second
+    }
+
+    [Fact]
+    public async Task ASpawnWithADelay_RetriesAFailedBootRoll()
+    {
+        var h = new MapTestHarness(Store(delay: 5000, prob: 50));
+        h.Service.SpawnRng = new ScriptedRolls(99, 0);
+        h.Service.InitMonsterSpawns();
+
+        h.Service.RunMonsterRegen(0);
+        Assert.Null(h.State.FindMonster(MonId));
+        h.Service.RunMonsterRegen(5000);                          // the C++ never retries (a bug kept fixed)
         Assert.NotNull(h.State.FindMonster(MonId));
     }
 }
