@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TPremiumSkillsDlg.h"
 #include "TClientGame.h"
 #include "TCustomStrings.h"

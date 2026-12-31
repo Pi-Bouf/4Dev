@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TMiniAudio.h"
 
 VTSOUND CD3DSound::m_vGARBAGE;

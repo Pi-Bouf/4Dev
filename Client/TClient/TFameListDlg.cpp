@@ -1,4 +1,4 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TFameRank.h"
 #include "TFameBaseDlg.h"
 #include "TClientGame.h"

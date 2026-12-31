@@ -1,4 +1,4 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 
 // The system information comes from WMI: Windows only.
 #ifdef _WIN32

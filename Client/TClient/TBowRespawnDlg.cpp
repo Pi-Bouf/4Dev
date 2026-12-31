@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TBowRespawnDlg.h"
 #include "TClientGame.h"
 #include "TClientWnd.h"

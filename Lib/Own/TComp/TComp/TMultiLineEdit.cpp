@@ -1,7 +1,7 @@
 ﻿// TMultiLineEdit.cpp: implementation of the TMultiLineEdit class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "StdAfx.h"
 
 #define LINE_SPACE_RATE		1.4f
 

@@ -1,7 +1,7 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TMsgGroupList.h"
 #include "TMiniPopupDlg.h"
-#include "Resource.h"
+#include "resource.h"
 
 void SetSoulmate( CTMsgGroupList::CMember* m,
 	DWORD dwSoulID,

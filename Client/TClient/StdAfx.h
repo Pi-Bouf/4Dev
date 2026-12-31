@@ -9,7 +9,7 @@
 #define _WIN32_DCOM 
 
 // Global Include
-#include "..\global\globalinc.h"
+#include "../global/globalinc.h"
 
 #include <TAfx.h>			// MFC's core classes without MFC
 #include <direct.h>

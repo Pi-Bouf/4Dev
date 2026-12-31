@@ -1,7 +1,7 @@
 // TButton.cpp: implementation of the TButton class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "StdAfx.h"
 
 
 DWORD TButton::m_dwHOVERSND = 0;

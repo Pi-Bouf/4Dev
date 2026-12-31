@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 
 // Mails the crash dumps: Windows only.
 #ifdef _WIN32

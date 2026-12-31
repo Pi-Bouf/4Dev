@@ -1,8 +1,8 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TChatCommander.h"
 #include "TClientGame.h"
 #include "TClientWnd.h"
-#include "Resource.h"
+#include "resource.h"
 
 
 // ====================================================================

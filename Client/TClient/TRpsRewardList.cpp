@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TRpsRewardList.h"
 
 #define TRPS_GAME_MAX 15

@@ -1,6 +1,6 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TMailListFrame.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TClientGame.h"
 #include "TMailSendDlg.h"
 #include "TMailRecvDlg.h"

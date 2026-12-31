@@ -1,9 +1,9 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TGuildRTTypeFrame.h"
 #include "TGuildVolunteerFrame.h"
 #include "TClientGame.h"
 #include "TMailSendDlg.h"
-#include "Resource.h"
+#include "resource.h"
 
 #include "TCommunityDlg.h" //test
 

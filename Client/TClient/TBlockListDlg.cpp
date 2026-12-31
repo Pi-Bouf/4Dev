@@ -1,7 +1,7 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TBlockListDlg.h"
 #include "TClientWnd.h"
-#include "Resource.h"
+#include "resource.h"
 
 CTBlockList::CTBlockList(CTBlockListDlg *pParent, FRAMEDESC_SHAREDPTR pDesc)
 : TList( pParent, pDesc ),

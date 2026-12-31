@@ -4,6 +4,9 @@
 #   ./Client/build-linux.sh             # configure if needed, then build TClient
 #   ./Client/build-linux.sh --deps      # first install the build packages (Debian/Ubuntu, sudo)
 #   LLVM=19 ./Client/build-linux.sh     # another clang/lld version than 18
+#   OUT=dir ./Client/build-linux.sh     # also copies TClient (stripped) and its Fonts there
+#
+# Without installing anything: docker compose run --rm client-build (see Dockerfile).
 #
 # Run the client from the game folder, with a config.ini next to the binary:
 #   cp Game/config.ini ~/build/tclient-linux/bin/
@@ -29,13 +32,26 @@ if ! command -v "clang++-$LLVM" >/dev/null; then
     exit 1
 fi
 
+# libc++ and zlib go into the binary: players do not have libc++ installed.
+STATIC="-Wl,--as-needed -static-libstdc++ -static-libgcc -Wl,--push-state,-Bstatic -lc++abi -Wl,--pop-state"
+
 cd "$ROOT/Client"
 if [[ ! -f "$BUILD/build.ninja" ]]; then
     cmake --preset linux-clang \
         -DCMAKE_C_COMPILER="clang-$LLVM" \
         -DCMAKE_CXX_COMPILER="clang++-$LLVM" \
-        -DCMAKE_EXE_LINKER_FLAGS="-stdlib=libc++ --ld-path=/usr/bin/ld.lld-$LLVM"
+        -DZLIB_USE_STATIC_LIBS=ON \
+        -DCMAKE_EXE_LINKER_FLAGS="-stdlib=libc++ --ld-path=/usr/bin/ld.lld-$LLVM $STATIC"
 fi
 
 cmake --build "$BUILD" --target TClient
 echo "Built $BUILD/bin/TClient"
+
+if [[ -n "${OUT:-}" ]]; then
+    mkdir -p "$OUT"
+    cp -r "$BUILD/bin/Fonts" "$OUT/"
+    strip -o "$OUT/TClient" "$BUILD/bin/TClient"
+    # In a container this runs as root: give the files to the owner of the sources.
+    [[ $EUID -ne 0 ]] || chown -R --reference="$ROOT/Client" "$OUT"
+    echo "Copied to $OUT/TClient"
+fi

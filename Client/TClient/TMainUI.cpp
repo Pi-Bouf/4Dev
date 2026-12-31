@@ -1,6 +1,6 @@
 ﻿#include "StdAfx.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TPetManageDlg.h"
 
 LPTEXTURESET CTMainUI::m_pNOTIFYMAIL = NULL;

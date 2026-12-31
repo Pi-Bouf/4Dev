@@ -327,7 +327,8 @@ one that should make you re-read the scripts — so it is worth running it delib
 ### Console executable
 
 ```bash
-pwsh ./publish-console.ps1           # self-contained win-x64 + linux-x64 single-file exes
+docker compose run --rm server-publish     # from the repo root, or: just docker-build-servers
+# -> Servers/Services/TMap/TMap.Server.exe   (Linux: add "-e RIDS=linux-x64" after --rm, -> build/servers/linux-x64/TMap/)
 ```
 
 Then run `TMap.Server(.exe)`. It reads `appsettings.json` (section `Map`) and env overrides. It listens

@@ -1,4 +1,4 @@
-# Compiled data tables and strings (TChart.vcxproj)
+# Compiled data tables and strings
 
 add_library(TChart STATIC
     stdafx.cpp
@@ -9,7 +9,7 @@ target_include_directories(TChart
     PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}"
     PRIVATE
-        "${TCLIENT_LIB_OWN}/TProtocol/Include"
+        "${TCLIENT_LIB_OWN}/TProtocol/include"
 )
 target_link_libraries(TChart
     PUBLIC

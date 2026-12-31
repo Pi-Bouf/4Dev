@@ -1,17 +1,10 @@
 // GameConfig.cpp : implementation of the CGameConfig class.
 //
-// Compiled with precompiled headers DISABLED (see the .vcxproj entries) so it can be shared
-// verbatim by TClient and TLauncher, which have different stdafx.h files.
-//
 // The ini file is read and written here, not with GetPrivateProfileString, so the client is the
 // same where there is no such API.
 //
 //////////////////////////////////////////////////////////////////////
 
-// The client has no MFC (GameConfig.h then takes CString from TAfx.h); the launcher does.
-#ifndef TCLIENT_NO_MFC
-#include <afx.h>
-#endif
 #include <tchar.h>
 #include <ctype.h>
 #include <stdio.h>

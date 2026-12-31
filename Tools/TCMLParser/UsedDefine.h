@@ -4,7 +4,7 @@ class UsedDefine
 public:
 	UsedDefine(CString name, DWORD realValue);
 	CString formattedDefine();
-	int operator==(UsedDefine u1);
+	bool operator==(const UsedDefine& u1) const;
 	~UsedDefine();
 
 private:

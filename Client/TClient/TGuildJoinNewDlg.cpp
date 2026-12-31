@@ -2,7 +2,7 @@
 #include "TFameRank.h"
 #include "TGuildJoinNewDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TClient.h"
 #include "TMailSendDlg.h"
 BYTE CTGuildJoinNewDlg::m_bTabIndex = TGUILD_JOIN;

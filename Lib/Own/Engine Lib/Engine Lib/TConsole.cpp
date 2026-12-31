@@ -1,5 +1,5 @@
-#include "Stdafx.h"
-#include "tconsole.h"
+#include "StdAfx.h"
+#include "TConsole.h"
 
 // The console window: Windows only (TConsole.h has the other systems' version).
 #ifdef _WIN32

@@ -1,8 +1,8 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TDetailInfo.h"
 #include "TClientGame.h"
 #include "TClient.h"
-#include "Resource.h"
+#include "resource.h"
 #include <string>
 #include "TCustomStrings.h"
 

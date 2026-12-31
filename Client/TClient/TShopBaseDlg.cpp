@@ -1,4 +1,4 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TShopBaseDlg.h"
 
 static TComponent* m_pPointPH = NULL;

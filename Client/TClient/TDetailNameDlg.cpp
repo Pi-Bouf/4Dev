@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 CTDetailNameDlg::CTDetailNameDlg( TComponent*pParent, FRAMEDESC_SHAREDPTR pDesc)
 : CTClientUIBase(pParent, pDesc)

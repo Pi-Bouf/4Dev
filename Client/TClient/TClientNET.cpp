@@ -1,6 +1,6 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TClientWnd.h"
-#include "Resource.h"
+#include "resource.h"
 
 static FLOAT RealignRot(FLOAT fRadian)
 {

@@ -1,5 +1,5 @@
 #include "StdAfx.h"
-#include "Resource.h"
+#include "resource.h"
 
 #ifdef NEW_IF
 #include "TClientGame.h"

@@ -1,7 +1,7 @@
 ﻿// TClient.cpp : Defines the class behaviors for the application.
 //
 
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TClient.h"
 #include "GameConfig.h"
 #include "TClientWnd.h"

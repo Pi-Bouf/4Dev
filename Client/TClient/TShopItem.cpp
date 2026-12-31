@@ -1,9 +1,9 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TShopItem.h"
 #include "TTradeDlg.h"
 #include "TRentSkillDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ====================================================================================================
 void CTTradeItem::ReflectSlot(CTCtrlListSlot* pSlot)

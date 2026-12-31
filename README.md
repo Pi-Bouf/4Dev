@@ -26,7 +26,23 @@ docker compose up -d --build       # start the database + all servers
 cd Game; .\TClient.exe 127.0.0.1 4816
 ```
 
+Run `just` to list the short commands ([just](https://just.systems/): `winget install Casey.Just`).
+
 Log in with **`test`** / **`test123`**. Everything is explained step by step in [INSTALLATION.md](INSTALLATION.md).
+
+## Build the servers without Docker
+
+To build the servers, install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). After
+cloning the repository, run these commands from its root directory:
+
+```bash
+dotnet build Servers/Servers.Net.slnx -c Release
+dotnet test Servers/Servers.Net.slnx -c Release
+```
+
+`just local-build-servers` also puts each server's `.exe` in `Servers/Services`, and
+`just local-test-servers` runs the tests. Without the SDK, use `just docker-build-servers` and
+`just docker-test-servers`: they do the same in Docker.
 
 ---
 

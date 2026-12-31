@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TCandidateFrame.h"
 
 CTCandidateFrame::CTCandidateFrame( TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "StdAfx.h"
 
 int CD3DFont::m_nRenderingHint = TTEXTHINT_ANTIALIAS;
 

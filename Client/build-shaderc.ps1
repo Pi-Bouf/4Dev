@@ -2,7 +2,6 @@
 # optionally recompiles the bgfx backend's shaders into Lib\Own\Engine Lib\Engine Lib\TRenderShaders.h.
 #   .\Client\build-shaderc.ps1              # build shaderc only
 #   .\Client\build-shaderc.ps1 -Compile     # build shaderc and recompile the shaders
-# shaderc is a 64-bit host tool, independent of the 32-bit game build.
 param(
     [switch]$Compile
 )

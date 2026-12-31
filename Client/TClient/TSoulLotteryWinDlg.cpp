@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TSoulLotteryWinDlg.h"
 #include "TClientGame.h"
 

@@ -48,8 +48,8 @@ CString DefineValues::FindWithCriteria(DWORD value, CString wordLike, CString de
 	if (value != LIKE_NULL) {
 		for (int i = 0; i < defineValues.size(); i++)
 		{
-			DefineValue currentDefValue = defineValues.at(i);
-			if (currentDefValue.getRealValue() == value && currentDefValue.getName().Find(wordLike) != -1) {
+			const DefineValue& currentDefValue = defineValues[i];
+			if ((DWORD)currentDefValue.getRealValue() == value && currentDefValue.getName().Find(wordLike) != -1) {
 				Used(currentDefValue.getName(), currentDefValue.getRealValue());
 				return currentDefValue.getName();
 			}
@@ -60,7 +60,7 @@ CString DefineValues::FindWithCriteria(DWORD value, CString wordLike, CString de
 	}
 
 	CString unknownResult;
-	unknownResult.Format("%s_%d", defaultPrefix, value);
+	unknownResult.Format("%s_%d", (LPCTSTR)defaultPrefix, value);
 
 	Used(unknownResult, value);
 

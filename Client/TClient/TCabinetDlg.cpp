@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "TCabinetDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 bool _compare_cabitem(CTCtrlListItem* pL, CTCtrlListItem* pR)
 {

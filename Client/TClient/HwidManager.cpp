@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "HwidManager.h"
 #include <__Sha256.h>
 #ifdef _WIN32

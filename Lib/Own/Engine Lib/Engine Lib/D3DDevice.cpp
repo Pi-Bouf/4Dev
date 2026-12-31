@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "D3DSphere.h"
 
 // Compiled vs_3_0 GPU-skinning vertex shader (reads the bone palette from a float

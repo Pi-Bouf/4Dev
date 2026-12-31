@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "__Sha256.h"
 #include <cstring>
 #include <fstream>

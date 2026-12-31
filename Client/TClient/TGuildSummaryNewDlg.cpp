@@ -2,7 +2,7 @@
 #include "TFameRank.h"
 #include "TGuildSummaryNewDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TClient.h"
 BYTE CTGuildSummaryNewDlg::m_bTabIndex = TGUILD_SUMMARY;
 

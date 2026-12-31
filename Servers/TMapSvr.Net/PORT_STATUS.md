@@ -83,7 +83,7 @@ to respawn, is done — see the review section).
 
 - [x] **Solution + projects** — `TMapSvr.slnx` with `TMap.Protocol` / `TMap.Data` / `TMap.Server` (+ three
   xUnit test projects), net10.0, `Microsoft.NET.Sdk.Worker`, Serilog, Dockerfile (`EXPOSE 5816`),
-  `publish-console.ps1`. Identical conventions to the sibling ports.
+  the root `server-publish` service. Identical conventions to the sibling ports.
 - [x] **Protocol layer** — the full TNetLib wire codec, ported verbatim from the login/world ports:
   `PacketHeader`/`PacketReader`/`PacketWriter`/`PacketFramer`, the asymmetric `SessionCipher`
   (client plane: RC4-outermost inbound, XOR-only outbound; server plane: plaintext), and the

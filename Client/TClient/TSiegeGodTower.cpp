@@ -1,4 +1,4 @@
-﻿#include "stdafx.h"
+﻿#include "StdAfx.h"
 #include "TSiegeGodTower.h"
 
 CTGodTower::MAP_RESOURCE_TOWER CTGodTower::m_mapResTower;

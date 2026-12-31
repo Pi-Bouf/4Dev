@@ -6,9 +6,8 @@ class DefineValue
 {
 public:
 	DefineValue(string name, string hex);
-	~DefineValue();
-	int getRealValue();
-	CString getName();
+	int getRealValue() const;
+	const CString& getName() const;
 	string getHex();
 
 private:

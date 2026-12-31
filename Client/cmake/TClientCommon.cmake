@@ -10,17 +10,14 @@ set(TCLIENT_LIB_OWN "${TCLIENT_ROOT}/Lib/Own")
 set(TCLIENT_LIB_3RD "${TCLIENT_ROOT}/Lib/3rdParty")
 set(TCLIENT_DXSDK "${TCLIENT_LIB_3RD}/DirectX9 (June 2010)")
 
-# x86 or x64: the folder of the prebuilt libraries (DirectX SDK, zlib).
-if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-    set(TCLIENT_ARCH x64)
-else()
-    set(TCLIENT_ARCH x86)
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "The client is 64-bit only: use an x64 preset (see BUILD-CMAKE.md).")
 endif()
 
-# No MFC: TAfx.h (Engine Lib) gives its core classes, on top of ATL's CString/CRect/CTime.
+# No MFC nor ATL: TAfx.h (Engine Lib) gives the classes the client uses (CString, CFile, CRect...).
 
 add_library(tclient_options INTERFACE)
-target_compile_definitions(tclient_options INTERFACE _MBCS TCLIENT_NO_MFC)
+target_compile_definitions(tclient_options INTERFACE _MBCS)
 
 # bgfx only, without Direct3D 9 and the DirectX SDK: the engine takes the D3D9 types from its own
 # TD3D9Types.h. Always so on Linux.
@@ -95,7 +92,7 @@ if(WIN32)
     # Old DirectX SDK headers (d3dx9, dsound, ...). They must come AFTER the Windows SDK headers,
     # whose newer dxgi/d3d headers they would otherwise shadow (MSBuild: IncludePath=$(IncludePath);DX).
     if(NOT TCLIENT_NO_D3D9)
-        target_link_directories(tclient_dxsdk INTERFACE "${TCLIENT_DXSDK}/Lib/${TCLIENT_ARCH}")
+        target_link_directories(tclient_dxsdk INTERFACE "${TCLIENT_DXSDK}/Lib/x64")
     endif()
     if(CMAKE_GENERATOR MATCHES "Visual Studio")
         set(CMAKE_VS_SDK_INCLUDE_DIRECTORIES "$(VC_IncludePath);$(WindowsSDK_IncludePath);${_tclient_dxsdk_include}")

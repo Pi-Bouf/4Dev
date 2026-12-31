@@ -1,5 +1,5 @@
-# CMake build of the game client. It builds the same six projects as TClient.sln
-# (TClient, Engine Lib, TChart, TCML, TComp, HwidLib). See BUILD-CMAKE.md.
+# CMake build of the game client, 64-bit only (TClient, Engine Lib, TChart, TCML, TComp, HwidLib).
+# See BUILD-CMAKE.md.
 
 cmake_minimum_required(VERSION 3.25)
 project(TClient LANGUAGES C CXX)
@@ -27,13 +27,6 @@ set(BGFX_CONFIG_MULTITHREADED OFF CACHE BOOL "" FORCE)
 add_subdirectory("${TCLIENT_LIB_3RD}/bgfx.cmake" bgfx EXCLUDE_FROM_ALL)
 # Each text string of the engine is its own texture: a busy town goes past bgfx's 4096.
 target_compile_definitions(bgfx PRIVATE BGFX_CONFIG_MAX_TEXTURES=16384)
-# bimg's ASTC encoder uses _mm_popcnt_u64 when clang defines __POPCNT__; it does not exist in
-# 32-bit code.
-target_compile_definitions(bimg PRIVATE ASTCENC_POPCNT=0)
-# renderer_webgpu.cpp narrows 64-bit sizes to size_t, an error for clang in 32-bit code.
-if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-    target_compile_options(bgfx PRIVATE -Wno-c++11-narrowing)
-endif()
 
 # SDL3 for the window, its events and the text input (Lib/3rdParty/SDL3/VERSION.txt). A static
 # library with only the subsystems the client uses: audio is miniaudio, rendering is bgfx.
@@ -46,6 +39,9 @@ set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
 foreach(_SDL_SUB AUDIO GPU RENDER CAMERA JOYSTICK HAPTIC HIDAPI SENSOR DIALOG TRAY)
     set(SDL_${_SDL_SUB} OFF CACHE BOOL "" FORCE)
 endforeach()
+# X11 extensions the client does not use (SDL never calls XTest, and the screen saver stays on).
+set(SDL_X11_XTEST OFF CACHE BOOL "" FORCE)
+set(SDL_X11_XSCRNSAVER OFF CACHE BOOL "" FORCE)
 add_subdirectory("${TCLIENT_LIB_3RD}/SDL3" SDL3 EXCLUDE_FROM_ALL)
 
 add_subdirectory("${TCLIENT_LIB_OWN}/TCML/TCML" TCML)
@@ -57,11 +53,7 @@ if(WIN32)
     add_subdirectory("${TCLIENT_LIB_OWN}/HwidLib/HwidLib" HwidLib)
 endif()
 add_subdirectory(TClient)
-
-# Copy TClient.exe into Game/ after each build, like the MSBuild project (OutDir=..\..\Game\).
-option(TCLIENT_DEPLOY_TO_GAME "Copy TClient.exe into the Game folder after building" OFF)
-if(TCLIENT_DEPLOY_TO_GAME)
-    add_custom_command(TARGET TClient POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:TClient>" "${TCLIENT_ROOT}/Game/TClient.exe"
-        COMMENT "Deploying TClient.exe to Game/")
+# The UI script compiler, built only when asked for (build.ps1 -Target TCMLParser).
+if(WIN32)
+    add_subdirectory("${TCLIENT_ROOT}/Tools/TCMLParser" TCMLParser EXCLUDE_FROM_ALL)
 endif()

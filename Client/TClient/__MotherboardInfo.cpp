@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 
 // WMI: Windows only (HwidManager.cpp reads the other systems' identity).
 #ifdef _WIN32

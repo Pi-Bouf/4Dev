@@ -1,6 +1,6 @@
 ﻿#include "StdAfx.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TTournamentMode.h"
 #include "TPotionPannel.h"
 #include "TUtilityBarDlg.h"

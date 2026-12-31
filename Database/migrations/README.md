@@ -21,7 +21,7 @@ tracked in `TGlobal_gsp.dbo._SchemaMigrations`. Each file is applied once, in fi
 Migrations run on every `docker compose up`. To apply new ones against an already-running stack:
 
 ```bash
-docker compose run --rm mssql-importer
+docker compose run --rm mssql-importer     # or: just docker-db-migrate
 ```
 
 To re-apply a specific migration during development, delete its row first:

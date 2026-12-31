@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TTextPopup.h"
 
 CTTextPopup::CTTextPopup( TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

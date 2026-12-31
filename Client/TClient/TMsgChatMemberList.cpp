@@ -1,7 +1,7 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TMsgChatMemberList.h"
 #include "TMessengerChat.h"
-#include "Resource.h"
+#include "resource.h"
 
 /*// ======================================================================
 CTMsgChatMemberList::CTMsgChatMemberList(TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

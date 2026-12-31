@@ -1,4 +1,4 @@
-﻿#include "stdafx.h"
+﻿#include "StdAfx.h"
 
 // The network card events and the WMI service: Windows only (TClientNICEventSink.h has the other systems' stub).
 #ifdef _WIN32

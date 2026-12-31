@@ -3,7 +3,7 @@
 // TComponent.cpp: implementation of the TComponent class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "StdAfx.h"
 
 
 extern CTachyonRes*	g_pImagePool;

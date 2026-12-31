@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "TNormalCabinetDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 // CTNormalCabinetDlg
 // ====================================================================================================

@@ -6,6 +6,9 @@
 // "module+offset" (the client's own addresses are offsets in TClient.exe, for the symbolizer).
 // Nothing is allocated while the render thread is stopped: it may hold the heap lock.
 
+// It walks x64 stacks with the Windows unwinder: elsewhere TSamplerStart does nothing.
+#ifdef _WIN64
+
 #include <mmsystem.h>
 
 #define TSAMPLER_DEPTH		48
@@ -173,3 +176,9 @@ inline void TSamplerStart( DWORD dwSeconds)
 		InterlockedExchange( &v.m_bBusy, FALSE);
 	}
 }
+
+#else
+
+inline void TSamplerStart( DWORD) {}
+
+#endif

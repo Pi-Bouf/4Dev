@@ -1,7 +1,7 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TGuildExpDonDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ====================================================================
 CTGuildExpDonDlg::CTGuildExpDonDlg(TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

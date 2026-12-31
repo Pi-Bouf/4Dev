@@ -1,7 +1,7 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TKeySettingDefines.h"
 #include "TClient.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ==================================================================================================
 DWORD CTKeySetting::m_dwVersion = 1;

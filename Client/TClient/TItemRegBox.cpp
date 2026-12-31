@@ -1,7 +1,7 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TItemRegBox.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 static TComponent* m_pMBase = NULL;
 // ====================================================================================================

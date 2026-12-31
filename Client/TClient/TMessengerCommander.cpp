@@ -1,10 +1,10 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TMessengerCommander.h"
 #include "TClientGame.h"
 #include "TClientWnd.h"
 #include "TMessengerBase.h"
 #include "TMsgGroupList.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TMessengerChat.h"
 #include "TMsgChatMemberList.h"
 

@@ -15,10 +15,11 @@ servers, build and launch the game.
 | **Windows 10/11 (x64)** | Runs the servers (Docker) and the game client. The client also runs on Linux: see Step 4. |
 | **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** | Runs the database and every game server. |
 | **[Git](https://git-scm.com/) + [Git LFS](https://git-lfs.com/)** | Downloads the project, including the big game files. |
-| **Visual Studio 2022 or newer** (Community or Build Tools) with **Desktop development with C++** | Builds the game client. CMake and Ninja come with it. |
+| **Visual Studio 2022 or newer** (Community or Build Tools) with **Desktop development with C++** | Builds the Windows game client. CMake and Ninja come with it. |
+| **[just](https://just.systems/)** (optional): `winget install Casey.Just` | Short commands for everything: run `just` in the project to list them. |
 
-> Tip: from an **administrator** PowerShell, `scripts\install-build-deps.ps1` installs the Visual Studio
-> part for you.
+> Tip: in the Visual Studio Installer, *More > Import configuration* with the `.vsconfig` of the repo
+> picks everything the client needs.
 
 Everything else (DirectX SDK, SDL3, bgfx, zlib…) is already included in the repo.
 
@@ -119,6 +120,20 @@ The game client runs on **Windows** and on **Linux**. Pick your section.
 
 ### Linux
 
+**With Docker** (from Windows, Linux or macOS, nothing else to install):
+
+From the project root (with the `.env` file of step 3):
+
+```bash
+docker compose run --rm client-build     # or: just docker-build-client
+```
+
+The game is built in `build/linux/` (`TClient` and its `Fonts`). The first build takes a few minutes,
+the next ones only recompile what changed. To launch it, see step 3 below with `build/linux/`
+in place of `~/build/tclient-linux/bin/`.
+
+**Without Docker:**
+
 Tested on Ubuntu 24.04 (and in WSL). Debian 13 works the same way; on Debian 12, add the
 [apt.llvm.org](https://apt.llvm.org/) repository first, since its own clang is too old.
 
@@ -183,10 +198,24 @@ touching the file, set the `TCLIENT_RENDERER` environment variable to one of the
 | Rebuild the servers after a code change | `docker compose up -d --build` |
 | Update the databases after a `git pull` | `docker compose up -d` (only the new migrations run, your data is kept) |
 
+### Build the servers without Docker
+
+To build the servers, install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). After
+cloning the repository, run these commands from its root directory:
+
+```bash
+dotnet build Servers/Servers.Net.slnx -c Release
+dotnet test Servers/Servers.Net.slnx -c Release
+```
+
+`just local-build-servers` also puts each server's `.exe` in `Servers/Services`, and
+`just local-test-servers` runs the tests. Without the SDK, use `just docker-build-servers` and
+`just docker-test-servers`: they do the same in Docker.
+
 ### Reset the databases
 
 ```powershell
-docker compose down -v ; docker compose up -d
+docker compose down -v ; docker compose up -d     # or: just docker-db-reset
 ```
 
 > ⚠️ This **permanently deletes every account, character and item**, then installs the clean databases

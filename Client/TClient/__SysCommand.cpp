@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 
 // Runs WMI queries: Windows only.
 #ifdef _WIN32

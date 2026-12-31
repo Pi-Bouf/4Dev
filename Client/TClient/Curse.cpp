@@ -1,6 +1,6 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "Curse.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ===============================================================================
 CString				CCurse::CONVERT_STRING("*");

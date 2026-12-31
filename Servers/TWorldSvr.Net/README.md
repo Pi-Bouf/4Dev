@@ -290,7 +290,8 @@ C++ cluster and aren't part of this stack.
 ### Console executable
 
 ```powershell
-pwsh ./publish-console.ps1   # -> publish/win-x64/TWorld.Server.exe, publish/linux-x64/TWorld.Server
+docker compose run --rm server-publish     # from the repo root, or: just docker-build-servers
+# -> Servers/Services/TWorld/TWorld.Server.exe   (Linux: add "-e RIDS=linux-x64" after --rm, -> build/servers/linux-x64/TWorld/)
 ```
 
 ## Caveat / verification

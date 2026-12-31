@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TGuildPointRewardFrame.h"
 
 CTGuildPointRewardFrame::CTGuildPointRewardFrame( TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

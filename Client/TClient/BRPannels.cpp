@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "BRPannels.h"
 #include "BRTeamDlg.h"
 #include "TClientGame.h"

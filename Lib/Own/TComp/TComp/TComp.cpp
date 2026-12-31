@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 
 
 CTachyonRes*	g_pImagePool = NULL;

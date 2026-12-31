@@ -1,6 +1,6 @@
 // GameConfig.h : interface for the CGameConfig class.
 //
-// File-based configuration loader shared by TClient and TLauncher. Replaces the old
+// File-based configuration loader of the client. Replaces the old
 // Windows-registry storage (HKCU\Software\4Story and HKCU\Software\TEST\4story) with a
 // single plain-text "config.ini" located next to the running executable.
 //

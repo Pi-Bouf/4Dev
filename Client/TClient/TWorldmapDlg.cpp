@@ -1,6 +1,6 @@
 ﻿#include "StdAfx.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TClientChar.h"
 #define ID_CTRLINST_WORLD_OB			(0x00000C7A)
 

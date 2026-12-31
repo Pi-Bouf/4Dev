@@ -1,4 +1,4 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TClientCustomCloak.h"
 #include "TClientWnd.h"
 #include <urlmon.h>

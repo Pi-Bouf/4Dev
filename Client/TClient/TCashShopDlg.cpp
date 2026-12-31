@@ -1,6 +1,6 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TCashShopDlg.h"
-#include "Resource.h"
+#include "resource.h"
 
 // CTCashShopSlot
 // ====================================================================================================

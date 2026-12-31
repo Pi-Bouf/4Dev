@@ -1,11 +1,11 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TPrivateShopDlg.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TClientGame.h"
 #include "TClientWnd.h"
 
 #include "StdAfx.h"
-#include "Resource.h"
+#include "resource.h"
 
 // CTPrivateShopDlg
 // ====================================================================================================

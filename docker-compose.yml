@@ -8,8 +8,13 @@ name: araz
 #   patchsvr        - the .NET TPatch server (Servers/TPatchSvr.Net)
 #   controlsvr      - the .NET TControl server (Servers/TControlSvr.Net)
 #   mapsvr          - the .NET TMap server (Servers/TMapSvr.Net)
+#   client-build    - builds the Linux client, only when asked: "up" leaves it out
+#   server-publish  - standalone executables of the servers, only when asked too
+#   server-test     - runs the tests of the servers, only when asked too
 #
 #   docker compose up --build
+#   docker compose run --rm server-publish    ->  Servers/Services/<server>/
+#   docker compose run --rm client-build      ->  build/linux/TClient
 #
 # SA_PASSWORD (and the optional SERVER_IP) come from the .env file next to this compose file: see .env.example.
 # The .bak baselines live in Database/baseline (Git LFS).
@@ -170,5 +175,53 @@ services:
     ports:
       - "5816:5816"
 
+  # Builds the Linux game client into build/linux (Client/Dockerfile). The profile keeps it out of
+  # "docker compose up"; "run" starts it by its name. The cache volume makes the next builds incremental.
+  # From scratch: docker volume rm araz_client-cache (NOT "down -v", which also deletes the database).
+  client-build:
+    profiles: ["client"]
+    build: ./Client
+    image: araz-client-build
+    volumes:
+      - .:/src
+      - client-cache:/cache
+
+  # Publishes the five servers as self-contained, single-file executables: no .NET needed where they run.
+  # Windows: Servers/Services/<server>. Other platforms: build/servers/<platform>/<server>, with
+  # "run --rm -e RIDS=linux-x64 server-publish". An appsettings.json edited there is kept by the next builds.
+  server-publish:
+    profiles: ["servers"]
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    environment:
+      RIDS: win-x64
+    volumes:
+      - .:/src
+      - nuget-cache:/root/.nuget
+    # --artifacts-path: nothing is written in the source folders.
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        for rid in $$RIDS; do
+          out=/src/build/servers/$$rid
+          [ "$$rid" != win-x64 ] || out=/src/Servers/Services
+          for s in Login World Map Patch Control; do
+            echo "==> T$$s $$rid"
+            dotnet publish "/src/Servers/T$${s}Svr.Net/T$$s.Server/T$$s.Server.csproj" -c Release -r "$$rid" \
+              --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+              --artifacts-path "/tmp/$$s" -o "$$out/T$$s" -v quiet
+          done
+        done
+
+  server-test:
+    profiles: ["servers"]
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    volumes:
+      - .:/src
+      - nuget-cache:/root/.nuget
+    entrypoint: ["dotnet", "test", "/src/Servers/Servers.Net.slnx", "-c", "Release", "--artifacts-path", "/tmp/tests"]
+
 volumes:
+  client-cache:
+  nuget-cache:
   mssql-data:

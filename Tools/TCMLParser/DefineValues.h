@@ -1,6 +1,6 @@
 #pragma once
 
-#define LIKE_NULL 4294967295
+#define LIKE_NULL 0xFFFFFFFF	// unsigned int: an int of -1 equals it
 
 #include "DefineValue.h"
 #include "UsedDefine.h"

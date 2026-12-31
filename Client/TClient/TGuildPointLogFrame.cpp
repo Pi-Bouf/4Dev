@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TGuildPointLogFrame.h"
 
 CTGuildPointLogFrame::CTGuildPointLogFrame( TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

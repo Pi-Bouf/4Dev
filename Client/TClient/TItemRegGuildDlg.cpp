@@ -1,6 +1,6 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TItemRegGuildDlg.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TClientGame.h"
 
 // ====================================================================================================

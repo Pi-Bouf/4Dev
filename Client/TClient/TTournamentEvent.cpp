@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TTournamentEvent.h"
 #include "TClientGame.h"
 #include "TTournament.h"

@@ -1,4 +1,4 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TFameBaseDlg.h"
 #include "TFameRank.h"
 #include "TFameListDlg.h"

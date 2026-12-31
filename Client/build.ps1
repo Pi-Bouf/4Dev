@@ -1,12 +1,12 @@
-# Builds the client with CMake + Ninja inside a Visual Studio developer shell of the preset's
-# architecture (x86, or x64 for the *-x64 presets).
-#   .\Client\build.ps1 -Preset clang-x64          # 64-bit clang-cl build into build\clang-x64\bin\
-#   .\Client\build.ps1                  # Release build into build\msvc-x86\bin\TClient.exe
-#   .\Client\build.ps1 -Preset msvc-x86 -Deploy   # also copies TClient.exe into Game\
-#   .\Client\build.ps1 -Preset clang-x86          # clang-cl build into build\clang-x86\bin\
-#   .\Client\build.ps1 -Preset clang-x64 -KeepGoing   # builds every file it can: all the errors
+# Builds the 64-bit client with CMake + Ninja inside a Visual Studio x64 developer shell.
+#   .\Client\build.ps1                      # clang-cl Release build: build\clang-x64\bin\TClient.exe
+#   .\Client\build.ps1 -Deploy              # also copies TClient.exe into Game\
+#   .\Client\build.ps1 -Preset msvc-x64     # MSVC build into build\msvc-x64\bin\
+#   .\Client\build.ps1 -Target TCMLParser  # the UI script compiler: build\clang-x64\bin\TCMLParser.exe
+#   .\Client\build.ps1 -KeepGoing           # builds every file it can: all the errors
 param(
-    [string]$Preset = "msvc-x86",
+    [string]$Preset = "clang-x64",
+    [string]$Target = "all",
     [switch]$Deploy,
     [switch]$Clean,
     [switch]$KeepGoing
@@ -17,13 +17,12 @@ $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.e
 $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 if (-not $vs) { throw "Visual Studio with the C++ x86/x64 tools was not found." }
 
-# Enter the developer environment of the target (cl, rc, link, INCLUDE/LIB with ATL, cmake, ninja).
+# Enter the x64 developer environment (cl, rc, link, INCLUDE/LIB, cmake, ninja).
 # VsDevCmd itself calls vswhere, so it must be on PATH.
-$arch = if ($Preset -like "*-x64") { "amd64" } else { "x86" }
 $env:PATH = "$(Split-Path $vswhere);$env:PATH"
 Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
-Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=$arch -host_arch=x64" | Out-Null
-# clang-cl / lld-link for the clang presets (64-bit host tools; the preset names the target).
+Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64" | Out-Null
+# clang-cl / lld-link for the clang presets.
 $llvm = "$vs\VC\Tools\Llvm\x64\bin"
 if (Test-Path $llvm) { $env:PATH = "$llvm;$env:PATH" }
 
@@ -35,7 +34,7 @@ try {
     $deployFlag = if ($Deploy) { "ON" } else { "OFF" }
     cmake --preset $Preset "-DTCLIENT_DEPLOY_TO_GAME=$deployFlag"
     if ($LASTEXITCODE) { throw "CMake configure failed." }
-    if ($KeepGoing) { cmake --build --preset $Preset -- -k 0 } else { cmake --build --preset $Preset }
+    if ($KeepGoing) { cmake --build --preset $Preset --target $Target -- -k 0 } else { cmake --build --preset $Preset --target $Target }
     if ($LASTEXITCODE) { throw "Build failed." }
 } finally {
     Pop-Location

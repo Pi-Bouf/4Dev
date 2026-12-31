@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "TCompanionStats.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 
 #define ID_PET_BONUS1T (0x00000FBB)

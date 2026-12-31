@@ -1,7 +1,7 @@
 ﻿#include "StdAfx.h"
 #include "TCharInfoNewDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TCharInfoNewInner.h"
 
 #define TCHARINFO_CAM_DIST		3.0f

@@ -1,5 +1,5 @@
 #include "StdAfx.h"
-#include "Resource.h"
+#include "resource.h"
 
 MAPTPATHFLAG CTClientFlag::m_mapTPATHFLAG;
 

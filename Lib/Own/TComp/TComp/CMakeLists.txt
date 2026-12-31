@@ -1,4 +1,4 @@
-# UI widget toolkit built on TCML (TComp.vcxproj)
+# UI widget toolkit built on TCML
 
 add_library(TComp STATIC
     GDIFont.cpp

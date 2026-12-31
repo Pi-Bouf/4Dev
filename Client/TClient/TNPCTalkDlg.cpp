@@ -1,5 +1,5 @@
 #include "StdAfx.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TClientGame.h"
 
 CTNPCTalkDlg::CTNPCTalkDlg( TComponent* pParent, FRAMEDESC_SHAREDPTR pDesc, CTClientChar* pHost, TCMLParser* pParser)
