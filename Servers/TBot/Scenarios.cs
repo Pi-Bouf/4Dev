@@ -276,7 +276,7 @@ public static partial class Scenarios
         await Task.Delay(2500);                                     // the logout save lands before the fixtures are put back
     }
 
-    // The first fort (Moswood Research Camp, map 0), Defugel's, held by guild 2609: its left gatekeeper is spawn 25003 at
+    // The first fort (Moswood Research Camp, map 0), Defugel's: its left gatekeeper is spawn 25003 at
     // (3842, 98.97, 5264).
     private const ushort FirstFort = 1, FortGateKeeperL = 25003;
 
@@ -285,6 +285,9 @@ public static partial class Scenarios
     /// the fort's week records it — and at normal the gatekeepers go.</summary>
     private static async Task FortWar(BotConfig cfgA, GameDb db, uint idA)
     {
+        var fort = await db.RowAsync("SELECT dwGuild FROM TLOCALTABLE WHERE wLocalID=@p0", (int)FirstFort);
+        await db.ExecAsync("DELETE FROM TLOCALOCCUPYTABLE WHERE wLocalID=@p0 AND bDay=DATEPART(weekday, GETDATE())", (int)FirstFort);   // so the check below proves the save
+        uint owner = fort is null ? 0 : Convert.ToUInt32(fort[0]);      // 0 on a new database: the kingdom holds it, no guild
         await db.ExecAsync("UPDATE TCHARTABLE SET wMapID=0, fPosX=3835.0, fPosY=99.0, fPosZ=5264.0 WHERE dwCharID=@p0", (int)idA);
         WorldTool.BattleStatus(WorldTool.BtLocal, WorldTool.BsBattle, 0, 1800);
         try
@@ -300,7 +303,7 @@ public static partial class Scenarios
             WorldTool.BattleStatus(WorldTool.BtLocal, WorldTool.BsPeace, 0, 180);
             var held = a.TryWait(CS_LOCALOCCUPY_ACK, r => { r.ReadByte(); return r.ReadUInt16() == FirstFort; }, 8000);
             Check("fort: the war runs out, nobody took it: everyone is told it is held (CS_LOCALOCCUPY_ACK, OCCUPY_DEFEND, Defugel)",
-                held is not null && Read(held, r => (r.ReadByte(), r.ReadUInt16(), r.ReadByte(), r.ReadUInt32())) == (0, FirstFort, 0, 2609u),
+                held is not null && Read(held, r => (r.ReadByte(), r.ReadUInt16(), r.ReadByte(), r.ReadUInt32())) == (0, FirstFort, 0, owner),
                 Describe(held));
 
             a.Discard(CS_DELMON_ACK);
@@ -315,7 +318,7 @@ public static partial class Scenarios
         await Task.Delay(1500);
         var week = await db.RowAsync("SELECT dwGuildID, bType FROM TLOCALOCCUPYTABLE WHERE wLocalID=@p0 AND bDay=DATEPART(weekday, GETDATE())",
             (int)FirstFort);
-        Check("saved: today in the fort's week, held by its guild (TLOCALOCCUPYTABLE)", week is not null && Convert.ToInt32(week[0]) == 2609
+        Check("saved: today in the fort's week, held by its guild (TLOCALOCCUPYTABLE)", week is not null && Convert.ToUInt32(week[0]) == owner
             && Convert.ToInt32(week[1]) == 0, week is null ? "no row" : $"guild={week[0]} type={week[1]}");
     }
 
