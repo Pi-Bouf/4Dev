@@ -101,6 +101,7 @@ public sealed partial class MapService
             SendCS_ITEMUSE_ACK(s, ItemUseResult.Success, it.DelayGroup, it.Kind, it.Delay);
         }
         UseItemById(s, ch, skill.UseItem, 1);
+        PayCast(s, skillId, new[] { (defendId, defendType) });
 
         var ack = BuildCS_SKILLUSE_ACK(SkillUseResult.Success, attackId, attackType, skillId, actionId, actId, aniId,
             skillLevel: 1, backSkill: 0, attackLevel: 0, attackerLevel: ch.Level, pysMin: 0, pysMax: 0, mgMin: 0, mgMax: 0,

@@ -58,8 +58,8 @@ public class MonsterRespawnTests
         var mon = h.State.FindMonster(MonId)!;
         var (s, _) = await h.EnterAsync(1, 1, 1, x: 100, z: 100);
         h.Service.CombatRng = new Random(1);
-        await h.Service.DispatchClientAsync(s, MapTestHarness.DefendReq(1, MonId));
-        await h.Service.DispatchClientAsync(s, MapTestHarness.DefendReq(1, MonId));
+        await h.Service.HitAsync(s, MapTestHarness.DefendReq(1, MonId));
+        await h.Service.HitAsync(s, MapTestHarness.DefendReq(1, MonId));
         Assert.True(mon.Dead);
         return mon;
     }

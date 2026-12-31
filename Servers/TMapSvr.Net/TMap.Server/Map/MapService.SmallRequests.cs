@@ -45,7 +45,8 @@ public sealed partial class MapService
 
     /// <summary>C++ <c>OnCS_CANCELSKILL_REQ</c> → <c>CTObjBase::CancelSkill</c> (TObjBase.cpp:4588): the skill's cooldown is reset,
     /// and those of its kind that have no more than its kind delay left too. Only one's own skills (the target is oneself in
-    /// practice; the port keeps no other player's cooldown to reset through it).</summary>
+    /// practice; the port keeps no other player's cooldown to reset through it). Not in the C++: only for a cast that has not hit yet,
+    /// and its hits go with it — or cast, hit, cancel in a loop would have no cooldown. The client cancels a cast it could not play.</summary>
     private void OnCS_CANCELSKILL_REQ(ClientSession s, PacketReader r)
     {
         if (s.State != EnterState.InGame || !s.IsMain || s.Char is not { } ch) return;
@@ -54,6 +55,7 @@ public sealed partial class MapService
         ushort skillId = r.ReadUInt16();
         if (type != OtPc || id != ch.CharId) return;
         if (ch.Skills.FirstOrDefault(k => k.SkillId == skillId) is not { Template: { } t } skill) return;
+        if (!TakeBackCast(s, skillId)) return;
         foreach (var k in ch.Skills)
             if (k.Template?.Kind == t.Kind && k.GetReuseRemainTick(NowMs) <= t.KindDelay) k.ResetCooldown();
         skill.ResetCooldown();

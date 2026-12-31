@@ -107,7 +107,7 @@ public static partial class Scenarios
         {
             for (int i = 0; i < 300; i++)
             {
-                a.Send(FinishSkill(a, a.CharId, 1, BasicMelee, a.Spawn.X, a.Spawn.Z, (mon, 2)));
+                Strike(a, BasicMelee, a.Spawn.X, a.Spawn.Z, (mon, 2));
                 if (a.TryWait(CS_DIE_ACK, r => r.ReadUInt32() == mon, 60) is not null) return mon;
                 if (i == 30 && a.TryWait(CS_DEFEND_ACK, r => { r.ReadUInt32(); return r.ReadUInt32() == mon; }, 10) is null) break;   // not reachable
             }

@@ -59,7 +59,9 @@ public sealed record SkillTemplate(
     // m_bCanLearn: a skill of the class's tree (the tournament character gets them all at their top level).
     byte CanLearn = 0,
     // m_wUseItem (TSKILLCHART.wItemID): the item an act skill spends (CS_ACTITEMSUSE).
-    ushort UseItem = 0)
+    ushort UseItem = 0,
+    // m_wTriggerID: the skill that sets this one off (its own id for an ordinary skill).
+    ushort TriggerId = 0)
 {
     /// <summary>MAGIC_TYPE MTYPE_EFC (NetCode.h): how many missiles a skill fires at once.</summary>
     public const byte MtypeEfc = 36;
@@ -351,6 +353,9 @@ public sealed record SkillTemplate(
 
     /// <summary>SKILL_DATA_TYPE SDT_STATUS (NetCode.h:1552) — a status-effect data row.</summary>
     public const byte SdtStatus = 6;
+    /// <summary>SDT_STATUS_TYPE: an effect that hits every second with another skill, and a skill set off by this one (the
+    /// row's value names it).</summary>
+    public const byte SdtStatusTimer = 28, SdtStatusLink = 29;
     /// <summary>SDT_STATUS_TYPE HP↔MP execs (NetCode.h:1737) — swap HP↔MP, and sacrifice half HP into MP; the
     /// only vitals-mutating status effects the map server applies inline (the rest are movement / flags).</summary>
     public const byte SdtStatusHpMpChange = 50, SdtStatusHpToMp = 51;

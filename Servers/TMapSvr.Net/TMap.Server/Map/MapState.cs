@@ -70,6 +70,8 @@ public sealed class MapState
     {
         s.Grid?.Remove(s);
         s.Grid = null;
+        s.PaidCasts.Clear();
+        s.Ticks.Clear();
     }
 
     /// <summary>

@@ -403,7 +403,7 @@ public static partial class Scenarios
             PacketReader? died = null;
             for (int i = 0; i < 600 && died is null; i++)
             {
-                a.Send(FinishSkill(a, a.CharId, 1, BasicMelee, a.Spawn.X, a.Spawn.Z, (gate, 2)));
+                Strike(a, BasicMelee, a.Spawn.X, a.Spawn.Z, (gate, 2));
                 died = a.TryWait(CS_DIE_ACK, r => r.ReadUInt32() == gate, 60);
             }
             Check("mission: the bot brings Defugel's gatekeeper down", died is not null, "it still stands");
@@ -693,6 +693,27 @@ public static partial class Scenarios
             foreach (var (id, t) in targets) { w.WriteUInt32(id); w.WriteByte(t); }
         });
 
+    /// <summary>A player's skill as the client does it: the cast, tried again while it is on cooldown, then its hit. The map refuses
+    /// a hit without its cast. A cast refused for good still sends the hit, for the checks that nothing lands.</summary>
+    private static void Strike(Bot a, ushort skill, float x, float z, params (uint Id, byte Type)[] targets)
+    {
+        const byte speedyUse = 6;
+        for (var until = DateTime.UtcNow.AddSeconds(70); DateTime.UtcNow < until; Thread.Sleep(100))
+        {
+            a.Discard(CS_SKILLUSE_ACK);
+            a.Send(Req(CS_SKILLUSE_REQ, w =>
+            {
+                w.WriteUInt32(a.CharId); w.WriteByte(1); w.WriteByte(1); w.WriteUInt16(0); w.WriteUInt16(skill); w.WriteByte(0);
+                w.WriteUInt32(0); w.WriteUInt32(0); w.WriteFloat(x); w.WriteFloat(a.Spawn.Y); w.WriteFloat(z);
+                w.WriteByte((byte)targets.Length);
+                foreach (var (id, t) in targets) { w.WriteUInt32(id); w.WriteByte(t); w.WriteByte(1); }
+            }));
+            byte result = 0xFF;
+            if (a.TryWait(CS_SKILLUSE_ACK, r => { result = r.ReadByte(); return r.ReadUInt32() == a.CharId; }) is null || result != speedyUse) break;
+        }
+        a.Send(FinishSkill(a, a.CharId, 1, skill, x, z, targets));
+    }
+
     private static (byte Ret, byte Level, uint Points) ReadSkillBuy(PacketReader p) => Read(p, r =>
     {
         byte ret = r.ReadByte(); r.ReadUInt16(); byte lvl = r.ReadByte();
@@ -729,7 +750,7 @@ public static partial class Scenarios
     private static void Summons(Bot a, Bot b)
     {
         // A main summon (Dark Ritual): created through the world, seen by both.
-        a.Send(FinishSkill(a, a.CharId, 1, RitualSkill, a.Spawn.X, a.Spawn.Z, (a.CharId, 1)));
+        Strike(a, RitualSkill, a.Spawn.X, a.Spawn.Z, (a.CharId, 1));
         var addA = a.TryWait(CS_ADDRECALLMON_ACK, r => { r.ReadUInt32(); r.ReadUInt32(); return r.ReadUInt16() == RitualMon; }, 8000);
         var addB = b.TryWait(CS_ADDRECALLMON_ACK, r => { r.ReadUInt32(); r.ReadUInt32(); return r.ReadUInt16() == RitualMon; }, 8000);
         var ritual = addA is null ? default : ParseAddRecall(addA);
@@ -798,7 +819,7 @@ public static partial class Scenarios
 
         // PvP: the other player strikes the summon, and the summon strikes back.
         a.Discard(CS_DEFEND_ACK); a.Discard(CS_HPMP_ACK); b.Discard(CS_DEFEND_ACK);
-        b.Send(FinishSkill(b, b.CharId, 1, BasicMelee, b.Spawn.X, b.Spawn.Z, (ritual.MonId, 7)));
+        Strike(b, BasicMelee, b.Spawn.X, b.Spawn.Z, (ritual.MonId, 7));
         var struck = a.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == b.CharId && r.ReadUInt32() == ritual.MonId);
         Check("summons: another player's strike lands on the summon", struck is not null, Describe(struck));
         var bar = a.TryWait(CS_HPMP_ACK, r => r.ReadUInt32() == ritual.MonId && r.ReadByte() == 7);
@@ -819,7 +840,7 @@ public static partial class Scenarios
         Check("summons: dismissing it removes it for everyone", gone is not null, Describe(gone));
 
         // A placed object (Ice Rain): made right here, no world round trip.
-        a.Send(FinishSkill(a, a.CharId, 1, IceRainSkill, a.Spawn.X + 3, a.Spawn.Z + 3, (a.CharId, 1)));
+        Strike(a, IceRainSkill, a.Spawn.X + 3, a.Spawn.Z + 3, (a.CharId, 1));
         var selfA = a.TryWait(CS_ADDSELFOBJ_ACK);
         var selfB = b.TryWait(CS_ADDSELFOBJ_ACK);
         var obj = selfA is null ? default : Read(selfA, r =>
@@ -947,28 +968,26 @@ public static partial class Scenarios
             noSkill is not null && Read(noSkill, r => r.ReadByte()) == 9, Describe(noSkill));
 
         // A self-buff that needs the equipped weapon…
-        a.Send(FinishSkill(a, a.CharId, 1, WeaponBuff, a.Spawn.X, a.Spawn.Z, (a.CharId, 1)));
+        Strike(a, WeaponBuff, a.Spawn.X, a.Spawn.Z, (a.CharId, 1));
         var buff = a.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == a.CharId && r.ReadUInt32() == a.CharId);
         Check("passives: the weapon buff lands on its caster", buff is not null && IsMaintain(buff), Describe(buff));
 
-        // … ends when the weapon is taken off.
-        a.Discard(CS_SKILLEND_ACK);
-        a.Send(MoveItem(InvenEquip, WeaponSlot, InvenBackpack, SpareSlot));
-        var end = a.TryWait(CS_SKILLEND_ACK);
-        Check("passives: taking the weapon off ends the buff that needs it", end is not null
-            && Read(end, r => (r.ReadUInt32(), r.ReadByte(), r.ReadUInt16())) == (a.CharId, 1, WeaponBuff), Describe(end));
-
-        // The weapon goes back on, and a buff cast now stays through an unrelated move.
-        a.Discard(CS_MOVEITEM_ACK);
-        a.Send(MoveItem(InvenBackpack, SpareSlot, InvenEquip, WeaponSlot));
-        var back = a.TryWait(CS_MOVEITEM_ACK);
-        Check("passives: the weapon goes back on", back is not null && Read(back, r => r.ReadByte()) == 0, Describe(back));
-        a.Send(FinishSkill(a, a.CharId, 1, WeaponBuff, a.Spawn.X, a.Spawn.Z, (a.CharId, 1)));
-        a.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == a.CharId && r.ReadUInt32() == a.CharId);
+        // … stays through an unrelated move…
         a.Discard(CS_SKILLEND_ACK);
         a.Send(MoveItem(InvenBackpack, MasteryItemSlot, InvenBackpack, SpareSlot));
         var kept = a.TryWait(CS_SKILLEND_ACK, timeoutMs: 1500);
         Check("passives: with the weapon on, the buff stays", kept is null, Describe(kept));
+
+        // … and ends when the weapon is taken off.
+        a.Send(MoveItem(InvenEquip, WeaponSlot, InvenBackpack, MasteryItemSlot));
+        var end = a.TryWait(CS_SKILLEND_ACK);
+        Check("passives: taking the weapon off ends the buff that needs it", end is not null
+            && Read(end, r => (r.ReadUInt32(), r.ReadByte(), r.ReadUInt16())) == (a.CharId, 1, WeaponBuff), Describe(end));
+
+        a.Discard(CS_MOVEITEM_ACK);
+        a.Send(MoveItem(InvenBackpack, MasteryItemSlot, InvenEquip, WeaponSlot));
+        var back = a.TryWait(CS_MOVEITEM_ACK);
+        Check("passives: the weapon goes back on", back is not null && Read(back, r => r.ReadByte()) == 0, Describe(back));
         a.Discard(CS_MOVEITEM_ACK);
     }
 
@@ -977,13 +996,13 @@ public static partial class Scenarios
         bool SelfCast(ushort skill)
         {
             a.Discard(CS_DEFEND_ACK);
-            a.Send(FinishSkill(a, a.CharId, 1, skill, a.Spawn.X, a.Spawn.Z, (a.CharId, 1)));
+            Strike(a, skill, a.Spawn.X, a.Spawn.Z, (a.CharId, 1));
             var ack = a.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == a.CharId && r.ReadUInt32() == a.CharId);
             return ack is not null && ReadMaintain(ack).IsMaintain == 1;
         }
         PacketReader? Ended(ushort skill, int ms = 3000)
             => a.TryWait(CS_SKILLEND_ACK, r => r.ReadUInt32() == a.CharId && r.ReadByte() == 1 && r.ReadUInt16() == skill, ms);
-        void StrikeA(ushort skill) => b.Send(FinishSkill(b, b.CharId, 1, skill, b.Spawn.X, b.Spawn.Z, (a.CharId, 1)));
+        void StrikeA(ushort skill) => Strike(b, skill, b.Spawn.X, b.Spawn.Z, (a.CharId, 1));
 
         // Being hit ends a hide.
         a.Discard(CS_SKILLEND_ACK);
@@ -1008,12 +1027,12 @@ public static partial class Scenarios
         Check("leftovers: an enemy's dispel strips it (SCT_POSREMOVE)", Ended(SelfBuff) is not null, "no CS_SKILLEND_ACK for the buff");
 
         // The summon takes a share of its owner's damage.
-        a.Send(FinishSkill(a, a.CharId, 1, RitualSkill, a.Spawn.X, a.Spawn.Z, (a.CharId, 1)));
+        Strike(a, RitualSkill, a.Spawn.X, a.Spawn.Z, (a.CharId, 1));
         var add = a.TryWait(CS_ADDRECALLMON_ACK, r => { r.ReadUInt32(); r.ReadUInt32(); return r.ReadUInt16() == RitualMon; }, 8000);
         if (add is null) { Check("leftovers: the Dark Ritual summon comes", false, "no CS_ADDRECALLMON_ACK"); return; }
         var ritual = ParseAddRecall(add);
         a.Discard(CS_DEFEND_ACK);
-        a.Send(FinishSkill(a, a.CharId, 1, DamageShare, a.Spawn.X, a.Spawn.Z, (ritual.MonId, 7)));
+        Strike(a, DamageShare, a.Spawn.X, a.Spawn.Z, (ritual.MonId, 7));
         var shared = a.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == a.CharId && r.ReadUInt32() == ritual.MonId);
         Check("leftovers: the damage-share buff lands on one's own summon", shared is not null && ReadMaintain(shared).IsMaintain == 1,
             Describe(shared));
@@ -1260,7 +1279,7 @@ public static partial class Scenarios
         b.Send(Region(b, ChesedCastle));
         Thread.Sleep(300);
         b.Discard(CS_DEFEND_ACK);
-        a.Send(FinishSkill(a, a.CharId, 1, DefenceBreak, a.Spawn.X, a.Spawn.Z, (b.CharId, 1)));
+        Strike(a, DefenceBreak, a.Spawn.X, a.Spawn.Z, (b.CharId, 1));
         Check("territory: … nor does one land on a player standing in it", b.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == a.CharId, 1500) is null,
             "a CS_DEFEND_ACK came");
         b.Send(Region(b, 0));
@@ -1393,7 +1412,7 @@ public static partial class Scenarios
     private static void LeaveASummonOut(Bot a)
     {
         a.Discard(CS_ADDRECALLMON_ACK);
-        a.Send(FinishSkill(a, a.CharId, 1, RitualSkill, a.Spawn.X, a.Spawn.Z, (a.CharId, 1)));
+        Strike(a, RitualSkill, a.Spawn.X, a.Spawn.Z, (a.CharId, 1));
         var add = a.TryWait(CS_ADDRECALLMON_ACK, r => { r.ReadUInt32(); r.ReadUInt32(); return r.ReadUInt16() == RitualMon; }, 8000);
         Check("summons: a summon is out at logout", add is not null, Describe(add));
     }
@@ -1422,7 +1441,7 @@ public static partial class Scenarios
         PacketReader? end = null;
         for (int i = 0; i < 60 && end is null; i++)
         {
-            a.Send(FinishSkill(a, a.CharId, 1, BasicMelee, a.Spawn.X, a.Spawn.Z, (b.CharId, 1)));
+            Strike(a, BasicMelee, a.Spawn.X, a.Spawn.Z, (b.CharId, 1));
             b.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == a.CharId && r.ReadUInt32() == b.CharId, 3000);
             end = b.TryWait(CS_DUELEND_ACK, timeoutMs: 300);
         }
@@ -1442,10 +1461,19 @@ public static partial class Scenarios
     private static void PvP(Bot a, Bot b)
     {
         a.Discard(CS_PVPPOINT_ACK); b.Discard(CS_PVPPOINT_ACK); b.Discard(CS_DIE_ACK);
+        // A modified client sends its hits without casting the skill: they do nothing.
+        // (An earlier check casts without hitting, and that hit stays good for 30 s: the first round uses it up.)
+        void HitsOnly() { for (int i = 0; i < 5; i++) a.Send(FinishSkill(a, a.CharId, 1, BasicMelee, a.Spawn.X, a.Spawn.Z, (b.CharId, 1))); }
+        HitsOnly();
+        Thread.Sleep(500);
+        b.Discard(CS_DEFEND_ACK);
+        HitsOnly();
+        Check("pvp: hits without their cast do not land", b.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == a.CharId, 1500) is null, "a CS_DEFEND_ACK came");
+
         PacketReader? die = null, first = null;
         for (int i = 0; i < 40 && die is null; i++)
         {
-            a.Send(FinishSkill(a, a.CharId, 1, BasicMelee, a.Spawn.X, a.Spawn.Z, (b.CharId, 1)));
+            Strike(a, BasicMelee, a.Spawn.X, a.Spawn.Z, (b.CharId, 1));
             var hit = b.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == a.CharId && r.ReadUInt32() == b.CharId, 3000);
             first ??= hit;
             die = b.TryWait(CS_DIE_ACK, r => r.ReadUInt32() == b.CharId, 300);
@@ -1511,7 +1539,7 @@ public static partial class Scenarios
         // A hostile skill leaves its debuff on the other player: the hit says so and gives its length.
         Thread.Sleep(500);
         b.Discard(CS_DEFEND_ACK);
-        a.Send(FinishSkill(a, a.CharId, 1, DefenceBreak, a.Spawn.X, a.Spawn.Z, (b.CharId, 1)));
+        Strike(a, DefenceBreak, a.Spawn.X, a.Spawn.Z, (b.CharId, 1));
         var cursed = b.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == a.CharId && r.ReadUInt32() == b.CharId);
         Check("pvp: a hostile skill leaves its debuff on the player (9 s)", cursed is not null && ReadMaintain(cursed) == (1, DefenceBreakMs),
             Describe(cursed));
