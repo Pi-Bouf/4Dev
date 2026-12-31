@@ -1,4 +1,4 @@
-# TBot — headless test client
+﻿# TBot — headless test client
 
 A console "fake client" that drives the live server cluster end-to-end for automated testing:
 **(optional) create account → login → reuse/create character → enter the first zone → walk around.**
@@ -39,7 +39,7 @@ cd Servers/TBot
 dotnet run -- --Bot:LoginHost=127.0.0.1 --Bot:Account=test --Bot:Password=test123
 # provision a fresh account first:
 dotnet run -- --Bot:CreateAccount=true --Bot:Account=bot1 --Bot:Password=pw123 \
-              --Bot:GlobalConnectionString="Server=localhost,11433;Database=TGlobal_gsp;User ID=sa;Password=...;TrustServerCertificate=True;Encrypt=False"
+              --Bot:GlobalConnectionString="Server=127.0.0.1,11433;Database=TGlobal_gsp;User ID=sa;Password=...;TrustServerCertificate=True;Encrypt=False"
 ```
 
 Prerequisites for a full run: a login server, **TWorldSvr**, and the **C++ TMapSvr** all running and
@@ -54,7 +54,7 @@ byte; every packet must decode with a valid checksum; after logout the saved row
 are checked in the DB. The characters' money, HP, position and test items are put back at the end.
 
 ```bash
-dotnet run -- --Bot:Scenario=features --Bot:Account=tbot27 --Bot:Account2=tbot28 --Bot:Password=...               --Bot:Channel=1 --Bot:NoCrypt=false --Bot:MapNoCrypt=false               --Bot:GameConnectionString="Server=localhost,11433;Database=TGame_gsp;User ID=sa;Password=...;TrustServerCertificate=True;Encrypt=False"
+dotnet run -- --Bot:Scenario=features --Bot:Account=tbot27 --Bot:Account2=tbot28 --Bot:Password=...               --Bot:Channel=1 --Bot:NoCrypt=false --Bot:MapNoCrypt=false               --Bot:GameConnectionString="Server=127.0.0.1,11433;Database=TGame_gsp;User ID=sa;Password=...;TrustServerCertificate=True;Encrypt=False"
 ```
 
 Exit code 0 when every check passes.
@@ -206,6 +206,17 @@ and the gift log are put back and the map restarted again — so don't run it wh
 `--Bot:Scenario=respawn` (A) stands A by spawn 4200 (map 0) and kills a level-2 monster (770) without looting it. The corpse
 must still be there 40 s on, leave at the AI chart's 45 s (its loot with it), and the slot's monster must be back one spawn
 delay (1 s) later. A's position is put back. No server restart. 5 checks, about a minute.
+
+## Scenario: monstercombat (a monster fighting back)
+
+`--Bot:Scenario=monstercombat` (A) stands A by spawn 4200 (map 0) and strikes a level-2 monster (770) once. The monster
+follows; A reports it within reach (`CS_ENTERAB_REQ`, as the client does — that is what starts `BeginAtk`). The monster
+must have named its skill to A (`CS_MONSETSKILL_ACK`), swing at A with its own skills (`CS_MONATTACK_ACK`) at the skill's
+pace, and each swing A reports back (`CS_DEFEND_REQ`, the monster as attacker) must be resolved and take A's HP; a report
+with a skill the monster doesn't own is refused. A's position and HP are put back. No server restart. 8 checks, about 20 s.
+
+On a fresh database (the clean baselines) a new character must be of country 4 (`--Bot:Country=4`): `TCreateChar` refuses
+any other country for an account with no character yet.
 
 ## Scenario: securecode (the security code and custom cloaks)
 

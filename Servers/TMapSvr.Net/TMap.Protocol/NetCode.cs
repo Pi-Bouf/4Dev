@@ -118,6 +118,7 @@ public static class Msg
     public const ushort CS_GETITEM_ACK = CS_MAP + 0x0144;      // an item the player received (WrapPacketClient)
     public const ushort CS_MONACTION_ACK = CS_MAP + 0x0013;    // monster AI move/action (dest + action verb + target)
     public const ushort CS_MONATTACK_ACK = CS_MAP + 0x0031;    // monster announces an attack swing (attacker/target/skill)
+    public const ushort CS_MONSETSKILL_ACK = CS_MAP + 0x00DC;  // a monster's next skill and its reach, to its host (dwMonID, wSkillID, wAtkRange)
     // The client-reported aggro bounds. The CLIENT decides when a player crosses a monster's
     // "look bound" / "attack bound" and tells the server, which fires the matching AI trigger (C++
     // OnCS_ENTERLB_REQ etc., CSHandler.cpp:1100-1218). All four share one layout:

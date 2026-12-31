@@ -1,4 +1,4 @@
-using TMap.Data;
+﻿using TMap.Data;
 using TMap.Protocol;
 
 namespace TMap.Server.Map;
@@ -86,8 +86,8 @@ public sealed partial class MapService
         if (s.State != EnterState.InGame || s.Char is not { } ch) return;
         if (attackType == Monster.OtMon)
         {
-            OnMonsterHitReport(s, ch, attackId, targetId, targetType, skillId, actId, aniId,
-                atkX, atkY, atkZ, defX, defY, defZ, new MonsterHitEcho(canSelect, mgMin, mgMax, aidCountry));
+            OnMonsterHitReport(s, ch, attackId, targetId, targetType, skillId, canSelect, actId, aniId,
+                atkX, atkY, atkZ, defX, defY, defZ);
             return;
         }
         if (attackType is RecallMon.OtRecall or RecallMon.OtSelf)
@@ -106,46 +106,6 @@ public sealed partial class MapService
         PlayerHitsTarget(s, ch, hostId, attackId, attackType, targetId, targetType, actId, aniId, attackerLevel,
             transHp, transMp, canSelect, skillId, skillLevel, atkX, atkY, atkZ, defX, defY, defZ);
         CheckEquipSkill(s, ch);
-    }
-
-    /// <summary>C++ <c>OnCS_DEFEND_REQ</c>, monster attacker (CSHandler.cpp:1522-1587). A host client reports the
-    /// moment one of its monsters' swings lands; this is where monster damage is dealt. The reporter becomes
-    /// the host; the attacking monster must own the skill (<c>pATTACK-&gt;FindTSkill</c>), whose level is the
-    /// monster's own — always 1 (TAICmdRegen.cpp:94); power, crit and attack level are re-derived from the
-    /// monster, so nothing the client sends about strength is trusted.
-    /// <para>Not in the C++, kept as a guard: a monster already dead does not land a hit. Monster → monster /
-    /// summon targets are not ported.</para></summary>
-    private void OnMonsterHitReport(ClientSession s, Character reporter, uint monId, uint targetId, byte targetType,
-        ushort skillId, uint actId, uint aniId, float atkX, float atkY, float atkZ, float defX, float defY, float defZ,
-        MonsterHitEcho echo)
-    {
-        if (!_templates.Skills.TryGetValue(skillId, out var tpl)) return;                     // FindTSkill
-        if (tpl.MapId != 0xFFFF && tpl.MapId != reporter.MapId) return;                      // INVALID_MAPID = any map
-        if (_state.FindMonster(monId) is not { Hp: > 0 } mon) return;
-        if (!_templates.MonsterTemplates.TryGetValue(mon.ChartId, out var chart) || !chart.Skills.Contains(skillId))
-            return;                                                                          // the monster's own skill
-        if (targetType is RecallMon.OtRecall or RecallMon.OtSelf or RecallMon.OtCompanion)
-        {
-            // FindTarget(pPlayer, type, id): only the reporter's own summons.
-            IReadOnlyDictionary<uint, RecallMon> own = targetType switch
-            {
-                RecallMon.OtRecall => reporter.Recalls,
-                RecallMon.OtSelf => reporter.SelfObjs,
-                _ => reporter.CompanionObjs,
-            };
-            if (own.TryGetValue(targetId, out var summon) && summon is { InMap: true, Hp: > 0 })
-                MonsterHitsSummon(s, reporter, mon, summon, skillId, actId, aniId, atkX, atkY, atkZ, defX, defY, defZ, echo);
-            return;
-        }
-        if (targetType != OtPc) return;
-
-        // FindTarget(pPlayer, OT_PC, id): a player on the reporter's map; a dead one cannot be hit.
-        if (_state.FindByChar(targetId) is not { State: EnterState.InGame, Char: { Hp: > 0 } target } ts
-            || ts.Channel != s.Channel || target.MapId != reporter.MapId)
-            return;
-
-        MonsterHitsPlayer(mon, target, s.CharId, skillId, skillLevel: 1, actId, aniId,
-            atkX, atkY, atkZ, defX, defY, defZ, _tickSeconds * 1000L, echo);
     }
 
     /// <summary>
@@ -653,8 +613,10 @@ public sealed partial class MapService
         ushort attackLevel, byte attackerLevel, uint apMin, uint apMax, bool isMagic, byte critProb, byte canSelect,
         byte attackCountry, byte attackAid, ushort skillId, byte skillLevel, byte atkHit, bool landed,
         float atkX, float atkY, float atkZ, float defX, float defY, float defZ, IReadOnlyList<(byte Exec, uint Value)> map,
-        byte isMaintain = 0, uint maintainTick = 0)
+        byte isMaintain = 0, uint maintainTick = 0, (uint PysMin, uint PysMax, uint MgMin, uint MgMax)? powers = null)
     {
+        // powers: all four bands as the C++ Defend passes them (a monster hit); otherwise the one the attack type uses.
+        var (pysMin, pysMax, mgMin, mgMax) = powers ?? (isMagic ? 0 : apMin, isMagic ? 0 : apMax, isMagic ? apMin : 0, isMagic ? apMax : 0);
         var w = new PacketWriter(Msg.CS_DEFEND_ACK, capacity: 96);
         w.WriteUInt32(attackId);      // dwAttackID
         w.WriteUInt32(targetId);      // dwTargetID
@@ -670,10 +632,10 @@ public sealed partial class MapService
         w.WriteByte(atkHit);          // bAtkHit (== the hit result / HT_LASTHIT on kill)
         w.WriteUInt16(attackLevel);   // wAttackLevel
         w.WriteByte(attackerLevel);   // bAttackerLevel
-        w.WriteUInt32(isMagic ? 0 : apMin);   // dwPysMinPower
-        w.WriteUInt32(isMagic ? 0 : apMax);   // dwPysMaxPower
-        w.WriteUInt32(isMagic ? apMin : 0);   // dwMgMinPower
-        w.WriteUInt32(isMagic ? apMax : 0);   // dwMgMaxPower
+        w.WriteUInt32(pysMin);        // dwPysMinPower
+        w.WriteUInt32(pysMax);        // dwPysMaxPower
+        w.WriteUInt32(mgMin);         // dwMgMinPower
+        w.WriteUInt32(mgMax);         // dwMgMaxPower
         w.WriteByte(canSelect);       // bCanSelect
         w.WriteByte(0);               // bCancelCharge
         w.WriteByte(attackCountry);   // bAttackCountry

@@ -186,6 +186,8 @@ public sealed partial class MapService
             MinWap = attr.MinWap, MaxWap = attr.MaxWap, Wdp = attr.Wdp,
             MagicDefPower = attr.MagicDefPower, DefendLevel = attr.DefendLevel,    // combat quality
             MagicDefLevel = attr.MagicDefLevel, CritProb = attr.CritProb, AttackLevel = attr.AttackLevel,
+            LongAp = attr.LongAp, MagicAp = attr.MagicAp, MagicAtkLevel = attr.MagicAtkLevel, CritMagicProb = attr.CritMagicProb,
+            Size = tpl.Size / 2, CanAttack = tpl.CanAttack != 0, Race = tpl.Race, Class = tpl.Class,
             Exp = tpl.Exp, MoneyProb = tpl.MoneyProb, MinMoney = tpl.MinMoney, MaxMoney = tpl.MaxMoney,
             ItemProb = tpl.ItemProb, DropCount = tpl.DropCount,        // item loot
             MaxWeight = tpl.MaxWeight, DropRows = tpl.DropRows,

@@ -1,4 +1,4 @@
-namespace TMap.Data;
+﻿namespace TMap.Data;
 
 /// <summary>
 /// A monster template row from <c>TMONSTERCHART</c> (C++ <c>CTBLMonster</c> → <c>tagTMONSTER</c>, keyed by
@@ -32,7 +32,9 @@ public sealed record MonsterTemplate(ushort Id, byte Level, ushort MonAttr,
     byte Tame = 0,
     // m_bRemove (TMapSvr.cpp:2756): its corpse does not stay — DoAICMD gives its Leave a 1 ms delay
     // (TMapSvr.cpp:6686), and the Leave runs even while its spawn is suspended (TAICmdLeave.cpp:16).
-    byte Remove = 0)
+    byte Remove = 0,
+    // m_fSize: the monster's body size; half of it pads the distance a monster measures to its target (GetTargetDistance).
+    float Size = 0f)
 {
     /// <summary>The non-empty skill slots in chart order (wSkill1 first).</summary>
     public IEnumerable<ushort> Skills

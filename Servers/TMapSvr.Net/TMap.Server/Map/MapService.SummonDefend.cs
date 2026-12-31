@@ -1,4 +1,4 @@
-using TMap.Data;
+﻿using TMap.Data;
 using TMap.Protocol;
 
 namespace TMap.Server.Map;
@@ -35,37 +35,4 @@ public sealed partial class MapService
             ? new MonTarget(m.Id, m.ObjType, m.PosX, m.PosY, m.PosZ, null, m) : null;
     }
 
-    /// <summary>A reported monster hit on one of the reporter's own summons (C++ <c>OnCS_DEFEND_REQ</c>, target a
-    /// summon → <c>CTRecallMon::OnDamage</c>).</summary>
-    private void MonsterHitsSummon(ClientSession reporter, Character owner, Monster mon, RecallMon target, ushort skillId,
-        uint actId, uint aniId, float atkX, float atkY, float atkZ, float defX, float defY, float defZ, MonsterHitEcho echo)
-    {
-        uint dp = SummonDefendPower(target, owner, _templates, magic: false);
-        uint defLevel = SummonDefendLevel(target, owner, _templates, magic: false);
-
-        byte hitType = HitTypeVsMonster(CombatRng, _templates.Formula(FtypePar), mon.Level, target.Level, defLevel,
-            mon.GetCritProb(), mon.GetAttackLevel());
-        int lo = Math.Max((int)(mon.GetMinAp() - dp), 5), hi = Math.Max((int)(mon.GetMaxAp() - dp), 7);
-        uint roll = hitType switch
-        {
-            HtMiss => 0u,
-            HtCritical => CritDamage(CombatRng, _templates.Formula(FtypePcd), (uint)hi),
-            _ => (uint)(lo + CombatRng.Next(Math.Max(hi - lo, 1))),
-        };
-        uint dmg = Math.Min(roll, target.Hp);
-        uint hpBefore = target.Hp;
-        if (hitType != HtMiss) target.Hp -= dmg;
-
-        SummonEnterBattle(target);                                      // CTRecallMon::OnDamage → ChgMode(MT_BATTLE)
-
-        byte atkHit = hitType == HtMiss ? HtMiss : target.Hp == 0 ? HtLastHit : hitType;
-        var hitAck = BuildMonsterHitAck(mon, target.Id, target.ObjType, dmg, atkHit, landed: hitType != HtMiss, skillId, 1,
-            reporter.CharId, actId, aniId, atkX, atkY, atkZ, defX, defY, defZ, echo);
-        foreach (var p in _state.PlayersAround(mon))
-        {
-            p.Send(hitAck);
-            if (target.Hp != hpBefore) SendSummonHpMp(p, target);
-        }
-        if (target.Hp == 0) SummonDied(reporter, owner, target);
-    }
 }

@@ -1,4 +1,4 @@
-namespace TMap.Data;
+﻿namespace TMap.Data;
 
 /// <summary>
 /// One <c>TSKILLDATA</c> row (C++ <c>tagTSKILLDATA</c>, TMapType.h:1969) — a skill's effect descriptor.
@@ -60,8 +60,13 @@ public sealed record SkillTemplate(
     byte CanLearn = 0,
     // m_wUseItem (TSKILLCHART.wItemID): the item an act skill spends (CS_ACTITEMSUSE).
     ushort UseItem = 0,
-    // m_wTriggerID: the skill that sets this one off (its own id for an ordinary skill).
-    ushort TriggerId = 0)
+    // Monster combat (M2). m_wMinRange / m_wMaxRange: the distance band in which a monster picks this skill
+    // (CTMonster::SelectSkill); m_wPrevActiveID: a buff the caster must carry to use it (CheckPrevAct);
+    // m_wTargetActiveID: a buff the target must carry for it to land (OnCS_DEFEND_REQ).
+    ushort MinRange = 0, ushort MaxRange = 0, ushort PrevActiveId = 0, ushort TargetActiveId = 0,
+    // m_bRunFromServer (1 = only the server casts it, a client report is refused), m_bCheckAttacker (1 = the attacker
+    // must exist, 3 = it may not hit itself) and m_wTriggerID (the skill the attacker must own for this one to land).
+    byte RunFromServer = 0, byte CheckAttacker = 0, ushort TriggerId = 0)
 {
     /// <summary>MAGIC_TYPE MTYPE_EFC (NetCode.h): how many missiles a skill fires at once.</summary>
     public const byte MtypeEfc = 36;

@@ -1,4 +1,4 @@
-using TMap.Data;
+﻿using TMap.Data;
 using TMap.Protocol;
 
 namespace TMap.Server.Map;
@@ -88,11 +88,6 @@ public sealed partial class MapService
         => hitType == HtMiss && tpl is { IsNegative: true } && tpl.GetAttackType() == SkillTemplate.SatPhysic
            && !(attackType == OtPc && attackId == defender.CharId)
            && BuffLayer.HasStatus(defender.MaintainSkills, StatusMagicMirror);
-
-    /// <summary>A monster's own figures, for its skill turned back on it by a mirror.</summary>
-    private static AttackerPower MonsterPower(Monster mon, Character holder) => new(
-        mon.GetMinAp(), mon.GetMaxAp(), mon.GetMinAp(), mon.GetMaxAp(), 0, 0, mon.GetAttackLevel(), mon.GetCritProb(),
-        IsMagic: false, IsLong: false, mon.Level, holder.Country, holder.AidCountry, TclassCount);
 
     // ================================ the other self ================================
 

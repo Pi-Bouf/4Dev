@@ -1,4 +1,4 @@
-using TMap.Protocol;
+﻿using TMap.Protocol;
 
 namespace TMap.Server.Map;
 
@@ -136,74 +136,6 @@ public sealed partial class MapService
         _state.FindByChar(mon.HostId != 0 ? mon.HostId : target.OwnerId)?.Send(BuildMonsterAttackAck(mon, target.Id, target.Type, skillId));
     }
 
-    /// <summary>The landed half of a monster swing: C++ <c>OnCS_DEFEND_REQ</c> with <c>bAttackType == OT_MON</c>
-    /// (CSHandler.cpp:1438) → <c>CTPlayer::Defend</c>. The reporting client becomes the host; the power, crit rate
-    /// and attack level are the monster's own, never the client's. The AP−DP roll uses the monster's
-    /// <c>GetMinAP</c>/<c>GetMaxAP</c> band vs the player's <c>GetDefendPower</c>; the player enters battle
-    /// (suppressing HP regen) and, at 0 HP, dies.</summary>
-    private void MonsterHitsPlayer(Monster mon, Character target, uint hostId, ushort skillId, byte skillLevel,
-        uint actId, uint aniId, float atkX, float atkY, float atkZ, float defX, float defY, float defZ, long nowMs,
-        MonsterHitEcho? echo = null)
-    {
-        var e = echo ?? MonsterHitEcho.Default;
-        uint hpBefore = target.Hp;
-        // C++ order: GetAtkHitType (attacker side) decides miss/normal/crit FIRST; then Defend→CalcDamage runs
-        // the DEFENDER's shield-block roll (GetShieldDP), and only on a landed hit (a miss short-circuits before
-        // CalcDamage, so it can never become a block). A successful roll returns the shield's defence power,
-        // which is ADDED to normal defence (additive reduction — the 5/7 floor still holds) and flags HT_BLOCK.
-        byte hitType = HitTypeVsPlayer(CombatRng, mon.GetCritProb(), mon.GetAttackLevel());
-        if (_templates.Skills.TryGetValue(skillId, out var turned) && MirrorTurns(target, mon.Id, Monster.OtMon, turned, hitType))
-        {   // the magic mirror: the monster takes its own skill, from the mirror's holder (MapService.MiscLeftovers.cs)
-            HitMonster(target, MonsterPower(mon, target), target.CharId, OtPc, target.CharId, turned, skillLevel, e.CanSelect, mon,
-                actId, aniId, skillId, forceMiss: false, triple: false, atkX, atkY, atkZ, defX, defY, defZ, forceHit: true);
-            return;
-        }
-        uint shieldDp = hitType == HtMiss ? 0u : StatEngine.ShieldBlockDp(target, CombatRng, _templates); // physical melee
-        uint dp = StatEngine.DefendPower(target, _templates) + shieldDp;
-        int a = Math.Max((int)(mon.GetMinAp() - dp), 5);          // C++ CalcDamage floors (min 5 / max 7)
-        int b = Math.Max((int)(mon.GetMaxAp() - dp), 7);
-
-        uint baseDmg = hitType switch
-        {
-            HtMiss => 0u,
-            HtCritical => CritDamage(CombatRng, _templates.Formula(FtypePcd), (uint)b), // physical crit off the max band
-            _ => (uint)(a + CombatRng.Next(Math.Max(b - a, 1))),
-        };
-        if (hitType != HtMiss && _state.FindByChar(target.CharId) is { } shared)
-            baseDmg -= DistributeSkill(shared, target, baseDmg);   // C++ CalcDamage: dwValue -= DistributeSkill(dwValue)
-        uint dmg = (uint)Math.Min((int)baseDmg, (int)target.Hp); // clamp to remaining HP
-        if (hitType != HtMiss) target.Hp -= dmg;
-        if (dmg != 0 && target.Hp != 0 && _state.FindByChar(target.CharId) is { } hurt) CheckSoulHp(hurt, target);   // C++ OnDamage
-        if (hitType != HtMiss && turned is not null)                                            // a drain skill heals the monster (PerformSkill)
-            SendLifeDrain(turned, skillLevel, mon.Id, Monster.OtMon, hostId, new DamageResult((int)dmg, 0, new()));
-        // C++ Defend: the monster's hostile skill, hit or miss, ends the player's buffs that stop on being hit.
-        if (_templates.Skills.TryGetValue(skillId, out var hostile) && hostile.IsNegative && _state.FindByChar(target.CharId) is { } hit)
-            EraseBuffByDefend(target.MaintainSkills, hostile, i => EraseMaintainPlayer(hit, target, i));
-        target.EnterBattle((uint)nowMs, RecoverInit);         // player enters battle ⇒ HP regen suppressed
-
-        // The reported hit result: a kill downgrades to HT_LASTHIT (C++ Defend `m_dwHP ? bAtkHit : HT_LASTHIT`);
-        // otherwise a successful shield roll flags HT_BLOCK (set last in CalcDamage, so it wins over a crit report).
-        byte atkHit = hitType == HtMiss ? HtMiss
-            : target.Hp == 0 ? HtLastHit
-            : shieldDp != 0 ? HtBlock
-            : hitType;
-        var hitAck = BuildMonsterHitAck(mon, target.CharId, OtPc, dmg, atkHit, landed: hitType != HtMiss, skillId, skillLevel,
-            hostId, actId, aniId, atkX, atkY, atkZ, defX, defY, defZ, e);
-        // C++ Defend: CS_HPMP_ACK only when the hit changed something (bHPMP), with MP shown as 0 on a kill.
-        bool hpmp = target.Hp != hpBefore;
-        foreach (var p in _state.PlayersAround(mon))
-        {
-            p.Send(hitAck);
-            if (hpmp) SendSelfHpMp(p, target.CharId, MaxHpFor(target), target.Hp, MaxMpFor(target), target.Hp != 0 ? target.Mp : 0);
-        }
-
-        if (hitType != HtMiss && target.Hp == 0) // player death — CS_DIE_ACK
-        {
-            PlayerDied(target, _state.PlayersAround(mon));
-            DropAggro(mon, nowMs); // the corpse isn't a target — leave battle + clear the hate table
-        }
-    }
-
     /// <summary>C++ <c>CTPlayer::OnDie</c>, the part the port models: <c>CS_DIE_ACK</c> to <paramref name="viewers"/>, the
     /// player's summons and companion die with it, and every non-static buff is dropped silently
     /// (<c>ReleaseMaintain(FALSE)</c>).</summary>
@@ -237,13 +169,6 @@ public sealed partial class MapService
         return 0;
     }
 
-    /// <summary>The <c>CS_DEFEND_REQ</c> fields a monster hit's <c>CS_DEFEND_ACK</c> repeats back unchanged (C++
-    /// Defend passes the request's values through; only power, crit and attack level are the monster's own here).</summary>
-    internal readonly record struct MonsterHitEcho(byte CanSelect, uint MgMin, uint MgMax, byte AidCountry)
-    {
-        public static readonly MonsterHitEcho Default = new(1, 0, 0, 0);
-    }
-
     /// <summary>C++ <c>SendCS_MONATTACK_ACK</c> (CSSender.cpp:1208) — the monster's swing announce.</summary>
     private static byte[] BuildMonsterAttackAck(Monster mon, uint targetId, byte targetType, ushort skillId)
     {
@@ -253,54 +178,6 @@ public sealed partial class MapService
         w.WriteByte(Monster.OtMon);  // bAttackType
         w.WriteByte(targetType);     // bTargetType — a player, or one of its summons
         w.WriteUInt16(skillId);      // wSkillID — must exist in the client's skill chart
-        return w.ToArray();
-    }
-
-    /// <summary>The hit result for a monster→player attack — the same <c>CS_DEFEND_ACK</c> layout as the
-    /// player→monster path, with the monster as attacker and the player as target.</summary>
-    private static byte[] BuildMonsterHitAck(Monster mon, uint targetId, byte targetType, uint dmg, byte atkHit, bool landed, ushort skillId,
-        byte skillLevel, uint hostId, uint actId, uint aniId,
-        float atkX, float atkY, float atkZ, float defX, float defY, float defZ, MonsterHitEcho echo)
-    {
-        var w = new PacketWriter(Msg.CS_DEFEND_ACK, capacity: 96);
-        w.WriteUInt32(mon.Id);        // dwAttackID
-        w.WriteUInt32(targetId);      // dwTargetID
-        w.WriteByte(Monster.OtMon);   // bAttackType
-        w.WriteByte(targetType);      // bTargetType
-        w.WriteUInt32(hostId);        // dwHostID — the client that reported the hit (C++ dwHostID = pPlayer->m_dwID)
-        w.WriteByte(OtPc);            // bHostType (C++ Defend passes OT_PC)
-        w.WriteUInt32(actId);         // dwActID — echoed from the request
-        w.WriteUInt32(aniId);         // dwAniID
-        w.WriteByte(0);               // bIsMaintain
-        w.WriteUInt32(0);             // dwMaintainTick
-        w.WriteByte(mon.GetCritProb());    // bHit == bCP (the monster's crit prob)
-        w.WriteByte(atkHit);          // bAtkHit (HT_MISS/NORMAL/CRITICAL, HT_LASTHIT on the killing blow)
-        w.WriteUInt16(mon.GetAttackLevel()); // wAttackLevel (GetAttackLevel)
-        w.WriteByte(mon.Level);       // bAttackerLevel
-        w.WriteUInt32(mon.GetMinAp());    // dwPysMinPower
-        w.WriteUInt32(mon.GetMaxAp());    // dwPysMaxPower
-        w.WriteUInt32(echo.MgMin);    // dwMgMinPower  — the reporter's value, as the C++ echoes it
-        w.WriteUInt32(echo.MgMax);    // dwMgMaxPower
-        w.WriteByte(echo.CanSelect);  // bCanSelect    — echoed
-        w.WriteByte(0);               // bCancelCharge
-        w.WriteByte(mon.Country);     // bAttackCountry
-        w.WriteByte(echo.AidCountry); // bAttackAidCountry — echoed
-        w.WriteUInt16(skillId);       // wSkillID — must exist in the client's skill chart
-        w.WriteByte(skillLevel);      // bSkillLevel
-        w.WriteUInt16(0);             // wBackSkillID
-        w.WriteByte((byte)(landed ? 1 : 0)); // bPerform — 0 on a miss (PERFORM_MISS)
-        w.WriteFloat(atkX); w.WriteFloat(atkY); w.WriteFloat(atkZ);   // the request's positions, as the C++ echoes
-        w.WriteFloat(defX); w.WriteFloat(defY); w.WriteFloat(defZ);
-        if (dmg > 0)
-        {
-            w.WriteByte(1);               // damage-map count
-            w.WriteByte(MtypeDamage);     // key
-            w.WriteUInt32((ushort)dmg);   // damage (WORD-truncated, matching the C++)
-        }
-        else
-        {
-            w.WriteByte(0);               // empty damage map on a miss
-        }
         return w.ToArray();
     }
 

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using TMap.Data;
 using TMap.Protocol;
 using TMap.Server.Net;
@@ -637,7 +637,7 @@ public sealed partial class MapService
         RunCompanionTimers(NowMs);             // companion stamina/exp each minute, expired companion items
         RunDuringItems();                      // premium / exp boost countdown and the daily bonus time
         RunCorpseExpiry(_tickSeconds * 1000L); // despawn + re-arm lootable corpses past their lifetime
-        RunScheduledAi(_tickSeconds * 1000L);  // Due TAICHART commands (the local SM_AICMD stand-in)
+        RunScheduledAi(AiNowMs);               // Due TAICHART commands (the local SM_AICMD stand-in; also drained every 50 ms live)
         RunPendingResetHome();                 // abandoned monsters back to their spawn (SM_RESETHOST_ACK)
         RunMonsterAI(_tickSeconds * 1000L);    // legacy sweep — script-less monsters only (roam / chase)
         RunPeriodicSaves(NowMs);               // 30-min per-char DB save (no-op DB-free); off-thread write
