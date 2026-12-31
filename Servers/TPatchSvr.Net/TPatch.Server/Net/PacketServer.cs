@@ -17,6 +17,9 @@ public sealed class PacketServer
 
     public PacketServer(ILogger logger) => _logger = logger;
 
+    /// <summary>See <see cref="PacketConnection.FirstPacketTimeout"/>.</summary>
+    public TimeSpan FirstPacketTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
     public int ConnectionCount => _connections.Count;
 
     public async Task ListenAsync(
@@ -54,7 +57,7 @@ public sealed class PacketServer
         Func<PacketConnection, ValueTask>? onDisconnected,
         CancellationToken token)
     {
-        var conn = new PacketConnection(socket, _logger);
+        var conn = new PacketConnection(socket, _logger) { FirstPacketTimeout = FirstPacketTimeout };
         _connections.TryAdd(conn, 0);
         _logger.LogDebug("Client connected: {Endpoint}", conn.RemoteEndPoint);
 

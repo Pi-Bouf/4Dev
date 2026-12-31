@@ -40,6 +40,24 @@ public sealed partial class MapService
 
     // ---- client's first packet ----
 
+    /// <summary>Checks a client's login key and character (tests set it).</summary>
+    public IMapEntryStore? EntryStore { get; set; }
+
+    /// <summary>C++ <c>OnDM_ENTERMAPSVR_REQ</c>, done before anything is loaded or told to the world: the ids and the checksum of
+    /// <c>CS_CONNECT_REQ</c> prove nothing, any client can make them up. Without a database there is no login to check, so only a map
+    /// configured without one lets everybody in; a configured database that cannot answer refuses.</summary>
+    private async Task<ConnectResult> CheckEntryAsync(MapEntry entry)
+    {
+        if (EntryStore is null)
+            return string.IsNullOrWhiteSpace(_opt.Db.GameConnectionString) ? ConnectResult.Success : ConnectResult.Internal;
+        try { return await EntryStore.EnterAsync(entry) ? ConnectResult.Success : ConnectResult.NoChar; }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "TEnterServer failed for char {Char}.", entry.CharId);
+            return ConnectResult.Internal;
+        }
+    }
+
     private async Task OnCS_CONNECT_REQ(ClientSession s, PacketReader r)
     {
         ushort version = r.ReadUInt16();
@@ -70,6 +88,16 @@ public sealed partial class MapService
         if (s.CharId != 0 && s.CharId != charId)
         {
             _log.LogWarning("CONNECT for char {New} on a session already bound to {Old}.", charId, s.CharId);
+            return;
+        }
+
+        string address = new System.Net.IPAddress(ip).ToString();
+        var entry = await CheckEntryAsync(new MapEntry(userId, charId, key, _opt.GroupId, channel, address, port));
+        if (entry != ConnectResult.Success)
+        {
+            _log.LogWarning("CONNECT rejected ({Result}): char {Char}, user {User}, from {Endpoint}.", entry, charId, userId, s.Conn.RemoteEndPoint);
+            SendCS_CONNECT_ACK(s, entry, null);
+            s.Conn.Close();
             return;
         }
 

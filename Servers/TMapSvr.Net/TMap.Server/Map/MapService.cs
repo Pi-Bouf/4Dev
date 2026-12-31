@@ -49,6 +49,7 @@ public sealed partial class MapService
         CashStore = gameDb;
         SecureStore = gameDb;
         SmsStore = gameDb;
+        EntryStore = gameDb;
         _templates = templates;
         _log = log;
     }

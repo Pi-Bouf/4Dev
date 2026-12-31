@@ -41,11 +41,11 @@ DB connection string out of the file and pass it via environment.
 |---|---|---|
 | `Patch:Port` | `3715` | TCP listen port (DEF_PATCHPORT). |
 | `Patch:ServerId` / `Patch:GroupId` | `1` / `0` | Server identity. |
-| `Patch:FtpUrl` | *(C++ hard-coded default)* | Download base URL sent to clients. **Override for your deployment.** |
+| `Patch:FtpUrl` | `""` | Download base URL sent to clients. Empty: no file is announced. |
 | `Patch:PreFtpUrl` | `""` | Prepatch (beta) base URL. |
 | `Patch:LoginAddress` / `Patch:LoginPort` | `127.0.0.1` / `4815` | Login endpoint handed to clients (overridden by `TLoadService` when a DB is present). |
 | `Patch:ResolveLoginFromDb` | `true` | Resolve the login endpoint from `TLoadService(0, LOGINSVR)` at startup. |
-| `Patch:IdleTimeoutSeconds` | `60` | Idle client sessions dropped on a control monitor tick. |
+| `Patch:IdleTimeoutSeconds` | `60` | Client sessions silent for this long are closed (checked every 10 s). |
 | `Patch:Db:ConnectionString` | `""` | SQL Server connection string. Empty ⇒ DB-less mode. |
 
 Example (PowerShell):

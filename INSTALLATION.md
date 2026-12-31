@@ -83,10 +83,10 @@ around **146 MB**, not a few bytes:
 |---|---|---|
 | Database (SQL Server 2022) | `mssql` | 11433 |
 | Login (the game connects here first) | `loginsvr` | 4816 |
-| World | `worldsvr` | 3816 |
+| World | `worldsvr` | 3816 (this PC only) |
 | Map (the game world itself) | `mapsvr` | 5816 |
 | Patch | `patchsvr` | 3716 |
-| Control | `controlsvr` | 3615 |
+| Control | `controlsvr` | 3615 (this PC only) |
 
 ---
 

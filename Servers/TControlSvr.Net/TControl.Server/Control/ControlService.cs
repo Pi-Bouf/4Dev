@@ -24,10 +24,13 @@ public sealed partial class ControlService
     private readonly IServiceController _svcCtl;
     private readonly IPlatformMonitor _platform;
     private readonly IFileDeploy _fileDeploy;
+    private readonly IOperatorAuthenticator _authenticator;
+    private readonly LoginThrottle _throttle = new();
 
     public ControlService(
         ControlState state, ControlDatabase? db, ILogger<ControlService> log,
-        IServiceController svcCtl, IPlatformMonitor platform, IFileDeploy fileDeploy)
+        IServiceController svcCtl, IPlatformMonitor platform, IFileDeploy fileDeploy,
+        IOperatorAuthenticator? authenticator = null)
     {
         _state = state;
         _db = db;
@@ -35,6 +38,7 @@ public sealed partial class ControlService
         _svcCtl = svcCtl;
         _platform = platform;
         _fileDeploy = fileDeploy;
+        _authenticator = authenticator ?? new DatabaseOperatorAuthenticator(db);
     }
 
     public ControlState State => _state;
@@ -98,6 +102,13 @@ public sealed partial class ControlService
     /// <summary>Packets from an inbound manager (GM tool).</summary>
     private async Task DispatchManagerAsync(ManagerSession mgr, PacketReader r, byte[] packet)
     {
+        if (!MayUse(mgr, r.Id))
+        {
+            _log.LogWarning("Message 0x{Id:X4} refused from {Endpoint} (operator '{Op}').", r.Id, mgr.Conn.RemoteEndPoint, mgr.StrId);
+            mgr.Send(new PacketWriter(Msg.CT_AUTHORITY_ACK).ToArray());
+            return;
+        }
+
         switch (r.Id)
         {
             // --- login / topology / service control (.Manager.cs) ---
@@ -182,11 +193,30 @@ public sealed partial class ControlService
 
     // ===== authority =====
 
+    /// <summary>Only the two logins are open to a peer that has not logged in (the C++ let everything through: its authority starts at 0,
+    /// which passes every <see cref="CheckAuthority"/>). The messages below have no check of their own in the C++.</summary>
+    private static bool MayUse(ManagerSession mgr, ushort id)
+    {
+        if (id is Msg.CT_OPLOGIN_REQ or Msg.CT_STLOGIN_REQ) return !mgr.IsManager;
+        if (!mgr.IsManager) return false;
+        ManagerClass? needed = id switch
+        {
+            Msg.CT_SERVICEAUTOSTART_REQ or Msg.CT_RECONNECT_REQ => ManagerClass.Service,
+            Msg.CT_SERVICEUPLOAD_REQ or Msg.CT_SERVICEUPLOADEND_REQ => ManagerClass.Control,
+            Msg.CT_MONACTION_REQ => ManagerClass.GmLevel1,
+            Msg.CT_CASHITEMLIST_REQ => ManagerClass.User,
+            Msg.CT_SERVICEDATACLEAR_REQ or Msg.CT_HELPMESSAGE_REQ or Msg.CT_RPSGAMEDATA_REQ or Msg.CT_RPSGAMECHANGE_REQ
+                or Msg.CT_TOURNAMENTEVENT_REQ => ManagerClass.All,
+            _ => null,
+        };
+        return needed is not { } cls || mgr.Authority <= (byte)cls;
+    }
+
     /// <summary>C++ <c>CTManager::CheckAuthority</c>: pass when authority &lt;= class; otherwise (for
     /// non-service operators) send CT_AUTHORITY_ACK and deny.</summary>
     private bool CheckAuthority(ManagerSession mgr, ManagerClass cls)
     {
-        if (mgr.Authority <= (byte)cls) return true;
+        if (mgr.IsManager && mgr.Authority <= (byte)cls) return true;
         if (mgr.Authority <= (byte)ManagerClass.Service)
             mgr.Send(new PacketWriter(Msg.CT_AUTHORITY_ACK).ToArray());
         return false;

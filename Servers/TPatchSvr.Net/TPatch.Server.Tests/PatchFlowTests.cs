@@ -50,6 +50,51 @@ public class PatchFlowTests
     }
 
     [Fact]
+    public async Task WithoutDownloadAddress_NoFileIsAnnounced()
+    {
+        var src = new FakePatchSource { MinBetaVer = 42 };
+        src.Versions.Add(new PatchFile(101, "", "a.dat", 1000, 0));
+        src.PreVersions.Add(new PatchFile(0, "", "p.dat", 500, 7));
+        src.Interface.Add(new PatchFile(500, "", "ui.dat", 300, 0));
+        Assert.Equal("", new PatchServerOptions().FtpUrl);
+        await using var host = new PatchTestHost(src, new PatchServerOptions());
+        using var c = await host.ConnectAsync();
+
+        c.Send(new PacketWriter(Msg.CT_NEWPATCH_REQ).WriteUInt32(0));
+        var r = c.Receive(Timeout);
+        Assert.Equal("", r.ReadString());
+        Assert.Equal(PatchTestHost.LoginIp, r.ReadUInt32());                  // the login address is still given
+        Assert.Equal(PatchTestHost.LoginPort, r.ReadUInt16());
+        Assert.Equal(42u, r.ReadUInt32());
+        Assert.Equal((ushort)0, r.ReadUInt16());
+
+        foreach (var (req, beta) in new[] { (new PacketWriter(Msg.CT_PATCH_REQ).WriteUInt32(0), false),
+                     (new PacketWriter(Msg.CT_PREPATCH_REQ).WriteUInt32(0), false), (new PacketWriter(Msg.CT_CHANGEIF_REQ).WriteByte(1), true) })
+        {
+            c.Send(req);
+            r = c.Receive(Timeout);
+            Assert.Equal("", r.ReadString());
+            r.ReadUInt32(); r.ReadUInt16();
+            if (beta) r.ReadUInt32();
+            Assert.Equal((ushort)0, r.ReadUInt16());
+        }
+    }
+
+    [Fact]
+    public async Task IdleClient_IsClosed_WithoutTheControlServer()
+    {
+        await using var host = new PatchTestHost(new FakePatchSource(), new PatchServerOptions { IdleTimeoutSeconds = 0 });
+        using var c = await host.ConnectAsync();
+        c.Send(new PacketWriter(Msg.CT_NEWPATCH_REQ).WriteUInt32(0));
+        c.Receive(Timeout);
+        await Task.Delay(100);
+
+        host.Service.CloseIdle();
+
+        Assert.ThrowsAny<IOException>(() => c.Receive(Timeout));
+    }
+
+    [Fact]
     public async Task Patch_Returns_Older_List_Without_Beta()
     {
         var src = new FakePatchSource();
