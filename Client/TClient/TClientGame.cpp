@@ -2992,6 +2992,15 @@ void CTClientGame::RenderTTEXT( CTClientObjBase *pTOBJ)
 		FLOAT fBaseHeight = FLOAT(pTOBJ->m_vNAME.GetHeight());
 		D3DXMATRIX vWORLD;
 
+		// Whole screen pixels for the text's corner: the font is point sampled, so a fractional position
+		// changing every frame dropped or doubled glyph columns (names and icons shaking over the heads).
+		FLOAT fCamW = m_pMainWnd->m_Camera.m_fWidth / 2.0f;
+		FLOAT fCamH = m_pMainWnd->m_Camera.m_fHeight / 2.0f;
+		FLOAT fHalfW = FLOAT(pTOBJ->m_vNAME.GetWidth()) / 2.0f;
+
+		vTPOS.x = floorf(vTPOS.x + fCamW - fHalfW + 0.5f) - fCamW + fHalfW;
+		vTPOS.y = fCamH - floorf(fCamH - vTPOS.y + 0.5f);
+
 		ResetObjNamePos( pTOBJ, vTPOS);
 		D3DXMatrixIdentity(&vWORLD);
 		vWORLD._41 = vTPOS.x;
@@ -3038,6 +3047,11 @@ void CTClientGame::RenderTTEXT( CTClientObjBase *pTOBJ)
 			
 
 			fBaseHeight = FLOAT(pTOBJ->m_vUSERTITLE.GetHeight());
+
+			// Same pixel snap, for this text's own width
+			FLOAT fTitleW = FLOAT(pTOBJ->m_vUSERTITLE.GetWidth()) / 2.0f;
+
+			vTPOS.x = floorf(vTPOS.x + fCamW - fTitleW + 0.5f) - fCamW + fTitleW;
 
 			ResetObjUserTitlePos( pTOBJ, vTPOS);
 			vWORLD._41 = vTPOS.x;

@@ -18,6 +18,8 @@ public:
 	static WORD m_vKEY[TKEY_COUNT];
 	static DWORD m_dwAppTick;
 	static CTime m_dAppDate;
+
+	static DWORD GetPreciseTick();		// milliseconds like GetTickCount, but exact to the millisecond instead of 16 ms steps
 	static CTime m_dCurDate;
 
 public:
