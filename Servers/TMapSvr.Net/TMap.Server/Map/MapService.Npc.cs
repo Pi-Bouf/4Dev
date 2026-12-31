@@ -11,10 +11,10 @@ namespace TMap.Server.Map;
 /// them from <c>TNPCCHART</c>/<c>TNPCITEMCHART</c>) — the client already knows their positions, so nothing is
 /// broadcast; the server validates by id + country (<see cref="Npc.CanTalk"/>) and holds the stock.
 ///
-/// <para>Deferred (documented — PORT_STATUS.md): the <b>quest engine</b> (<c>CheckQuest</c>/<c>FindQuestTemplate</c>/
-/// <c>CanRunQuest</c>) — talk always returns questId 0, and a client-supplied nonzero <c>dwQuestID</c> resolves
-/// the item from shop stock and skips payment exactly as the C++ does when no quest chart matches (a latent
-/// free-buy that closes once quests gate the item list); <b>BoW-mode</b> pricing (a gold NPC is assumed); the price-up
+/// <para>A nonzero <c>dwQuestID</c> takes a quest object (free, not from the stock): <see cref="QuestPickup"/>. The C++ gives
+/// any stocked item for free when the id is unknown; here it is refused.</para>
+///
+/// <para>Deferred (documented — PORT_STATUS.md): <b>BoW-mode</b> pricing (a gold NPC is assumed); the price-up
 /// buff on sell (<c>SDT_STATUS_PRICEUP</c>); the player-store, deal (trade) and tournament guards (the security code is MapService.SecureCode.cs');
 /// the item-count / quest / UDP logging. No DB save (the C++ buy/sell path saves nothing back).</para>
 /// </summary>
@@ -98,9 +98,7 @@ public sealed partial class MapService
         if (npc is null || count == 0) { SendCS_ITEMBUY_ACK(s, ch, ItemBuyResult.NotFound, itemId); return; }
         if (!CanTalk(npc, ch)) return;
 
-        // Quest-item resolution deferred: with no quest chart FindQuestTemplate is null, so (like the C++) the
-        // item resolves from shop stock and the price gate below stays on questId == 0.
-        var t = npc.GetItem(itemId);
+        var t = questId != 0 ? QuestPickup(ch, npc, questId, itemId) : npc.GetItem(itemId);
         if (t is null) { SendCS_ITEMBUY_ACK(s, ch, ItemBuyResult.NotFound, itemId); return; }
 
         if (t.Stack < count) count = t.Stack;
@@ -152,6 +150,16 @@ public sealed partial class MapService
         SendCS_ITEMBUY_ACK(s, ch, ItemBuyResult.Success, itemId);
         CheckQuest(s, 0, ch.PosX, ch.PosY, ch.PosZ, itemId, QttGetItem, TtGetItem, count); // advance/trigger get-item quests
     }
+
+    /// <summary>The quest object an NPC gives for a routing quest the player can run (C++ the <c>FindQuestTemplate</c> branch of
+    /// <c>OnCS_ITEMBUY_REQ</c>): the item must be one of the quest's <c>QTT_ITEMID</c> terms. The client only asks the quests of
+    /// the NPC it stands by, so the NPC and its map are checked too.</summary>
+    private ItemTemplate? QuestPickup(Character ch, Npc npc, uint questId, ushort itemId)
+        => _templates.Quest(questId) is { } q
+           && q.Type == (byte)QuestType.Routing && q.TriggerType == TtTalkNpc && q.TriggerId == npc.Id && npc.MapId == ch.MapId
+           && q.Terms.Any(t => t.TermType == QttItemId && t.TermId == itemId)
+           && CanRunQuest(ch, q, out _) == QctNone
+            ? _templates.Item(itemId) : null;
 
     private void OnCS_ITEMSELL_REQ(ClientSession s, PacketReader r)
     {

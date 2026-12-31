@@ -68,6 +68,10 @@ to respawn, is done — see the review section).
 - **Taming needs the tameable flag** (the OLD rule) — open question in `../OPEN_QUESTIONS.md`.
 - **Spawns with no delay are one-shot until a restart** (maps 3–17, 2200, 2201), as in the C++ — open question too.
 
+- **A quest pickup must belong to its quest** — `CS_ITEMBUY_REQ` with a quest id gives an item only for a routing quest of that
+  NPC, on its map, that the player can run and that asks for the item. The C++ gives any stocked item for free when the quest id
+  is unknown (`MapService.Npc.cs`).
+
 ### 4. Infrastructure (optional)
 
 - The UDP log sink (`CUdpSocket` / `CDebugSocket`): `LogIp` / `LogPort` are read but nothing is sent — Serilog covers logging.
@@ -754,12 +758,11 @@ damage half that follows). C++ `OnCS_SKILLUSE_REQ` (CSHandler.cpp:2429).
 - [x] **Data** — `ItemTemplate.IsSell` (`m_bIsSell`), `TemplateStore.LevelMoney` (`TLEVELCHART.dwMoney`), the
   two NPC SQL loads, and `Npc.CanTalk` (`TCONTRY_*`/`SDT_TRANS_DISGUISE_*` value-exact). 12 tests
   (`NpcShopTests.cs`): neutral-talk ACK, hostile-country no-ack, buy-charges/adds, need-money, item-not-stocked,
-  unknown-npc, quest-free-buy, sell full/partial, not-sellable, equipped-ignored, `InitNpcs` stock resolution.
+  unknown-npc, quest pickups, sell full/partial, not-sellable, equipped-ignored, `InitNpcs` stock resolution.
 
 > **Deferred (documented):** the **quest engine** (`CheckQuest`/`FindQuestTemplate`/`CanRunQuest` + the
-> `CQuest` hierarchy + quest-node graph) — talk always returns questId 0, and a client-supplied nonzero
-> `dwQuestID` on buy resolves from shop stock and **skips payment**, faithful to the C++ path when no quest
-> chart matches (the latent free-buy closes once quests gate the item list). The NPC **discount**
+> `CQuest` hierarchy + quest-node graph) — talk always returned questId 0 (since ported; a nonzero
+> `dwQuestID` on buy is now a quest pickup, see What's left §3). The NPC **discount**
 > (`GetDiscountRate` — occupation/guild/hero data unported ⇒ rate 0), **`TNPC_PVPOINT`** PvP-point-currency
 > shops (`GetItemPvPrice`/`UsePvPoint`) + **BoW-mode** pricing (a gold NPC is assumed), the sell **price-up
 > buff** (`SDT_STATUS_PRICEUP`), the secure-code / player-store / deal(trade) / tournament guards, the item

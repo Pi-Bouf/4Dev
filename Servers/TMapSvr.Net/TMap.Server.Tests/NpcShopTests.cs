@@ -137,19 +137,61 @@ public class NpcShopTests
     }
 
     [Fact]
-    public async Task Buy_QuestId_SkipsPayment()
+    public async Task Buy_UnknownQuestId_IsRefused()
     {
-        // Faithful to C++ with no quest chart: a nonzero dwQuestID resolves from shop stock and charges nothing.
+        // The C++ gives any stocked item for free here; the port refuses it.
         var store = ShopStore();
         var (h, s, c) = await Enter(store, Shopper());
-        s.Char!.SetMoneyTotal(0);      // broke, yet the quest buy still succeeds (free)
         h.Service.AddNpc(ShopNpc(store));
 
         await h.Service.DispatchClientAsync(s, MapTestHarness.ItemBuyReq(NpcId, ShopItemId, count: 1, questId: 42));
 
+        Assert.Equal((byte)ItemBuyResult.NotFound, new PacketReader(c.Last(Msg.CS_ITEMBUY_ACK)!).ReadByte());
+        Assert.Empty(s.Char!.FindInven(0xFF)!.Items);
+    }
+
+    private const ushort QuestItemId = 210;   // a quest object, in no shop
+    private const uint PickupQuest = 42;
+
+    private static TemplateStore PickupStore(ushort npcId = NpcId, byte type = (byte)QuestType.Routing, byte minLevel = 1)
+    {
+        var t = ShopStore();
+        t.Items[QuestItemId] = new ItemTemplate(QuestItemId, 0, new[] { 0f, 0f, 0f, 0f }, DefaultLevel: 5, Stack: 10);
+        var q = new QuestTemplate { QuestId = PickupQuest, Type = type, TriggerType = 3 /* TT_TALKNPC */, TriggerId = npcId };
+        q.Terms.Add(new QuestTerm(QuestItemId, 5 /* QTT_ITEMID */, 1));
+        q.Conditions.Add(new QuestCondition(minLevel, 1 /* QCT_UPPERLEVEL */, 0));
+        t.Quests[PickupQuest] = q;
+        return t;
+    }
+
+    [Fact]
+    public async Task QuestPickup_GivesTheQuestItem_ForFree()
+    {
+        var store = PickupStore();
+        var (h, s, c) = await Enter(store, Shopper());
+        h.Service.AddNpc(ShopNpc(store));
+
+        await h.Service.DispatchClientAsync(s, MapTestHarness.ItemBuyReq(NpcId, QuestItemId, count: 1, questId: PickupQuest));
+
         Assert.Equal((byte)ItemBuyResult.Success, new PacketReader(c.Last(Msg.CS_ITEMBUY_ACK)!).ReadByte());
-        Assert.Single(s.Char.FindInven(0xFF)!.Items);
-        Assert.Equal(0L, s.Char.MoneyTotal);   // no charge
+        Assert.Equal(QuestItemId, Assert.Single(s.Char!.FindInven(0xFF)!.Items).TemplateId);
+    }
+
+    [Theory]
+    [InlineData(ShopItemId, NpcId, (byte)QuestType.Routing, 1)]          // a stocked item the quest does not ask for
+    [InlineData(QuestItemId, NpcId + 1, (byte)QuestType.Routing, 1)]     // another NPC's quest
+    [InlineData(QuestItemId, NpcId, (byte)QuestType.Mission, 1)]         // not a pickup quest
+    [InlineData(QuestItemId, NpcId, (byte)QuestType.Routing, 200)]       // a quest the player cannot run
+    public async Task QuestPickup_OutsideItsQuest_IsRefused(int item, int npc, byte type, int minLevel)
+    {
+        var store = PickupStore((ushort)npc, type, (byte)minLevel);
+        var (h, s, c) = await Enter(store, Shopper());
+        h.Service.AddNpc(ShopNpc(store));
+
+        await h.Service.DispatchClientAsync(s, MapTestHarness.ItemBuyReq(NpcId, (ushort)item, count: 1, questId: PickupQuest));
+
+        Assert.Equal((byte)ItemBuyResult.NotFound, new PacketReader(c.Last(Msg.CS_ITEMBUY_ACK)!).ReadByte());
+        Assert.Empty(s.Char!.FindInven(0xFF)!.Items);
     }
 
     private static Item SellItem(TemplateStore store, byte slot, byte count, ushort tempId = ShopItemId)
