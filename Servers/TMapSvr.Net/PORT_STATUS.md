@@ -1418,11 +1418,13 @@ holds references — inven+slot+count+price), looked up live on browse/buy. `Sto
   auto-close when the last offer sells out, refresh the buyer's list, `CS_STOREITEMBUY_ACK(SUCCESS)`.
 - [x] **Visibility** — `CS_ENTER_ACK` now carries the real `bStore` + store name (the layout already had the
   placeholders) so a late arrival sees an open store's icon.
+- [x] **The offer is the item itself** — a slot that no longer holds the offered item, unchanged and in number, sells nothing and
+  closes the store (a port safety). `CS_MOVEITEM_REQ` is refused while a store is open or a deal runs, as in the C++.
 - 10 tests (`StoreTests.cs`): open+broadcast, untradable-fails, over-owned-fails, close+broadcast, browse layout,
   the item+money buy, auto-close-on-last, partial-offer-leaves-remainder, not-enough-money, buyer-bag-full.
 
 > **Deferred (documented):** the account **secure-code** / riding / transform open guards + the movement-lock
-> while storing; the `TSTORE_SKILL` (804) "storing" buff (visual); the faction / free-trade-zone
+> (walking) while storing; the `TSTORE_SKILL` (804) "storing" buff (visual); the faction / free-trade-zone
 > (`GetWarCountry`) browse/buy gate; and the **credits** (PvP-point) alternate price path (a credits-priced offer
 > returns `NEEDMONEY`). A self-buy is rejected (a port safety — the C++ has none).
 

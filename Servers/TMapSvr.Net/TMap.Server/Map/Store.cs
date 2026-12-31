@@ -16,6 +16,14 @@ public sealed class StoreItem
     public byte ItemSlot { get; set; }     // m_bItemID — the seller's slot
     public byte Count { get; set; }        // m_bItemCount — listed quantity
 
+    /// <summary>The item offered, and how it looked when the store opened.</summary>
+    public required Item Item { get; init; }
+    public required Item Snapshot { get; init; }
+
+    /// <summary>Whether the seller's slot still holds the item that was offered, unchanged and in a sufficient number.</summary>
+    public bool Matches(Item? held) => ReferenceEquals(held, Item) && Item.Count != 0 && Item.Count >= Count
+        && Item.SameStackAs(Snapshot) && Item.GradeEffect == Snapshot.GradeEffect;
+
     /// <summary>The unit price in copper (C++ <c>CalcMoney(gold, silver, cooper)</c>).</summary>
     public long UnitPrice => Cooper + (long)Silver * Character.MoneyMultiply + (long)Gold * Character.MoneyMultiply * Character.MoneyMultiply;
 }
