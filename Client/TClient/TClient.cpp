@@ -25,6 +25,21 @@ int (WINAPIV * __vsnprintf)(char *, size_t, const char*, va_list) = _vsnprintf;
 #endif
 class HwidManager;
 DWORD CTClientApp::m_dwAppTick = 0;
+
+// GetTickCount only moves every ~16 ms: above 60 FPS the game clock stood still for frames and then jumped.
+DWORD CTClientApp::GetPreciseTick()
+{
+	static LARGE_INTEGER vFREQ = {};
+
+	if(!vFREQ.QuadPart)
+		QueryPerformanceFrequency(&vFREQ);
+
+	LARGE_INTEGER vNOW;
+	QueryPerformanceCounter(&vNOW);
+
+	return DWORD(vNOW.QuadPart / vFREQ.QuadPart * 1000 + vNOW.QuadPart % vFREQ.QuadPart * 1000 / vFREQ.QuadPart);
+}
+
 CTime CTClientApp::m_dAppDate = CTime(0);
 CTime CTClientApp::m_dCurDate = CTime(0);
 
@@ -359,7 +374,7 @@ BOOL CTClientApp::InitInstance()
 
 	m_pTachyonWnd = new CTClientWnd();
 	m_pMainWnd = m_pTachyonWnd;
-	m_dwAppTick = GetTickCount();
+	m_dwAppTick = GetPreciseTick();
 
 	LoadStdProfileSettings();
 	CTachyonRes::StartPrefetch(
