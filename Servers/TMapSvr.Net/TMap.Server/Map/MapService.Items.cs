@@ -23,6 +23,8 @@ public sealed partial class MapService
     private void OnCS_MOVEITEM_REQ(ClientSession s, PacketReader r)
     {
         if (s.State != EnterState.InGame || s.Char is not { } ch) return;
+        if (s.Deal.InProgress) { SendCS_MOVEITEM_ACK(s, MoveItemResult.Dealing); return; }   // C++ CSHandler.cpp:1825
+        if (s.Store.IsOpen) return;
 
         byte src = r.ReadByte();
         byte srcSlot = r.ReadByte();

@@ -437,7 +437,7 @@ public sealed partial class MapService
     private static void SendCS_GETITEM_ACK(ClientSession s, Item item, uint ownerCharId)
     {
         var w = new PacketWriter(Msg.CS_GETITEM_ACK, capacity: 48);
-        item.WrapPacketClient(w, ownerCharId);   // C++ SendCS_GETITEM_ACK: just the item block
+        item.WrapPacketClient(w, ownerCharId, addItemId: false);   // C++ SendCS_GETITEM_ACK: the item block without its slot
         s.Send(w);
     }
 

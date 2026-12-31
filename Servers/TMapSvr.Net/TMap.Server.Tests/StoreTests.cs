@@ -88,6 +88,53 @@ public class StoreTests
         Assert.False(s.Store.IsOpen);
     }
 
+    /// <summary>The slot holds something else than what was offered: the buyer gets nothing, pays nothing, and the store closes.</summary>
+    [Theory]
+    [InlineData("swapped")]
+    [InlineData("changed")]
+    [InlineData("fewer")]
+    public async Task Buy_AnItemThatChanged_IsRefused(string how)
+    {
+        var store = Store();
+        var seller = BagChar(1, "Seller"); AddItem(seller, 0, Tradable, 5, store);
+        var buyer = BagChar(2, "Buyer"); buyer.SetMoneyTotal(1000);
+        var (h, s, _, b, cb) = await Two(store, seller, buyer);
+        await h.Service.DispatchClientAsync(s, MapTestHarness.StoreOpenReq("Shop", (0, 0, 0, 1, Back, 0, 5)));
+        var bag = seller.FindInven(Back)!;
+        switch (how)
+        {
+            case "swapped": bag.Items.Clear(); AddItem(seller, 0, Bound, 5, store); break;
+            case "changed": bag.Items[0].Level = 3; break;
+            case "fewer": bag.Items[0].Count = 2; break;
+        }
+
+        await h.Service.DispatchClientAsync(b, MapTestHarness.StoreItemBuyReq("Seller", 0, 5));
+
+        Assert.Equal((byte)StoreResult.ItemNoItem, new PacketReader(cb.Last(Msg.CS_STOREITEMBUY_ACK)!).ReadByte());
+        Assert.Empty(buyer.FindInven(Back)!.Items);
+        Assert.Equal(1000, buyer.MoneyTotal);
+        Assert.False(s.Store.IsOpen);
+    }
+
+    /// <summary>C++ OnCS_MOVEITEM_REQ: no item moves while a store is open (silent) or a deal runs (MI_DEALING).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MoveItem_WhileStoringOrDealing_IsRefused(bool deal)
+    {
+        var store = Store();
+        var seller = BagChar(1, "Seller"); AddItem(seller, 0, Tradable, 5, store);
+        var (h, s, cs, _, _) = await Two(store, seller, BagChar(2, "Buyer"));
+        if (deal) s.Deal.Status = (byte)DealStatus.Start;
+        else await h.Service.DispatchClientAsync(s, MapTestHarness.StoreOpenReq("Shop", (0, 1, 0, 0, Back, 0, 5)));
+
+        await h.Service.DispatchClientAsync(s, MapTestHarness.MoveItemReq(Back, 0, Back, 7, 5));
+
+        Assert.Equal(0, seller.FindInven(Back)!.Items.Single().ItemSlot);
+        if (deal) Assert.Equal((byte)MoveItemResult.Dealing, new PacketReader(cs.Last(Msg.CS_MOVEITEM_ACK)!).ReadByte());
+        else Assert.False(cs.Has(Msg.CS_MOVEITEM_ACK));
+    }
+
     [Fact]
     public async Task Close_TearsDown_AndBroadcasts()
     {
