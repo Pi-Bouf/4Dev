@@ -91,8 +91,16 @@ public sealed partial class MapService
         s.State = EnterState.Entering;
         _state.Register(s);
 
-        // Resolve the character up front (DB or synthesized) so the handshake ACKs carry real data.
-        await EnsureCharAsync(s);
+        // Resolve the character up front (DB or synthesized) so the handshake ACKs carry real data. The world has not heard
+        // of a refused one, so it leaves no trace here either (nothing to close there, nothing to save).
+        if (!await EnsureCharAsync(s))
+        {
+            _state.Remove(s);
+            s.CharId = 0;
+            SendCS_CONNECT_ACK(s, ConnectResult.Internal, null);
+            s.Conn.Close();
+            return;
+        }
 
         SendMW_ADDCHAR_ACK(s);
         _log.LogInformation("Char {Char} (user {User}, ch {Ch}) entering; announced to world.", charId, userId, channel);
@@ -119,7 +127,7 @@ public sealed partial class MapService
         var s = _state.FindByChar(charId);
         if (s is null) return;
 
-        await EnsureCharAsync(s);
+        if (!await EnsureCharAsync(s)) return;
         var ch = s.Char!;
 
         // The C++ routes this through DM_ENTERMAPSVR (TEnterServer) then DM_LOADCHAR before replying. We fold
@@ -517,9 +525,9 @@ public sealed partial class MapService
 
     // ---- character resolution ----
 
-    private async Task EnsureCharAsync(ClientSession s)
+    private async Task<bool> EnsureCharAsync(ClientSession s)
     {
-        if (s.Char is not null) return;
+        if (s.Char is not null) return true;
 
         var ch = new Character
         {
@@ -534,8 +542,13 @@ public sealed partial class MapService
 
         if (_gameDb is not null)
         {
+            bool found = false;
             try
             {
+                // The C++ runs every save and load on one DB thread, so a quick relog reads what the logout wrote.
+                FlushItemDirect();
+                await EnqueueDbWrite(() => Task.CompletedTask).WaitAsync(PendingSaveTimeout);
+
                 var row = await _gameDb.LoadCharAsync(s.CharId);
                 if (row is CharLoadRow c)
                 {
@@ -558,9 +571,7 @@ public sealed partial class MapService
                     ch.Persist.Aftermath = c.Aftermath; ch.Persist.StatLevel = c.StatLevel;
                     ch.Persist.StatPoint = c.StatPoint; ch.Persist.StatExp = c.StatExp;
                     RestoreAftermath(ch);        // re-armed through SetAftermath, as the C++ load does
-                    await LoadPendingBills(ch.CharId);   // C++ DM_POSTBILL_REQ from DM_ENTERMAPSVR_ACK
-                    ch.DbLoaded = true;          // a real row ⇒ eligible to be saved back
-                    ch.LastSaveMs = NowMs;       // first periodic save one interval after load (C++ m_dwSaveTick)
+                    found = true;
                 }
                 else
                 {
@@ -569,9 +580,9 @@ public sealed partial class MapService
 
                 await TryLoadInventoryAsync(ch);
                 try { (ch.OriCountry, ch.AidCountry, ch.AidDate) = await _gameDb.LoadAidAsync(ch.CharId); }   // CTBLChar / CTBLAidTable
-                catch (Exception ex) { _log.LogWarning(ex, "Char {Char} aid country load failed.", ch.CharId); }
+                catch (Exception ex) when (IsMissingInBaseline(ex)) { _log.LogWarning(ex, "Char {Char} aid country load failed.", ch.CharId); }
                 try { LoadDuringItems(ch, await _gameDb.LoadDuringItemsAsync(ch.CharId, s.UserId, LocalDay(UnixNow()))); }
-                catch (Exception ex) { _log.LogWarning(ex, "Char {Char} premium / exp item load failed.", ch.CharId); }
+                catch (Exception ex) when (IsMissingInBaseline(ex)) { _log.LogWarning(ex, "Char {Char} premium / exp item load failed.", ch.CharId); }
                 await LoadPetsAsync(s, ch);
                 await LoadCompanionsAsync(ch);
 
@@ -582,21 +593,37 @@ public sealed partial class MapService
                     ch.Hp = Math.Min(ch.Hp, StatEngine.MaxHp(ch, _templates));
                     ch.Mp = Math.Min(ch.Mp, StatEngine.MaxMp(ch, _templates));
                 }
+
+                if (found)
+                {
+                    await LoadPendingBills(ch.CharId);   // C++ DM_POSTBILL_REQ from DM_ENTERMAPSVR_ACK
+                    ch.DbLoaded = true;          // a real row, all of it read ⇒ eligible to be saved back
+                    ch.LastSaveMs = NowMs;       // first periodic save one interval after load (C++ m_dwSaveTick)
+                }
             }
             catch (Exception ex)
             {
-                _log.LogWarning(ex, "Char {Char} DB load failed; using defaults.", s.CharId);
+                // A save rewrites the whole character: playing on with a part of it would erase the rest.
+                _log.LogError(ex, "Char {Char} DB load failed; entry refused.", s.CharId);
+                return false;
             }
         }
 
         s.Char = ch;
+        return true;
     }
+
+    /// <summary>How long a character waits for the saves queued before it.</summary>
+    private static readonly TimeSpan PendingSaveTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>A table (208) or procedure (2812) this database does not have: there is nothing to load, and nothing to lose.</summary>
+    private static bool IsMissingInBaseline(Exception ex) => ex is Microsoft.Data.SqlClient.SqlException { Number: 208 or 2812 };
 
     /// <summary>
     /// Loads the character's inventory containers + items, learned/maintained skills and hotkey pages
     /// (CTBLInven/CTBLItem/CTBLSkill/CTBLSkillMaintain/CTBLHotKey), building the in-memory model the
-    /// CS_CHARINFO_ACK / CS_ENTER_ACK sub-loops serialize. Best-effort — any failure leaves the char with
-    /// whatever loaded so far. Only <c>STORAGE_INVEN</c> (0) items land in the inventory containers; the
+    /// CS_CHARINFO_ACK / CS_ENTER_ACK sub-loops serialize. A failed read throws, and the entry is refused (only a table
+    /// the database does not have is skipped). Only <c>STORAGE_INVEN</c> (0) items land in the inventory containers; the
     /// backpack (0xFF) and equipped (0xFE) containers always exist.
     /// </summary>
     private async Task TryLoadInventoryAsync(Character ch)
@@ -651,7 +678,7 @@ public sealed partial class MapService
             = (pvp.MonthPoint, pvp.MonthWin, pvp.MonthLose, pvp.MonthRankOrder, pvp.MonthRankPercent);
         foreach (var (id, selected) in await _gameDb.LoadTitlesAsync(ch.CharId)) ch.Titles[id] = selected;   // CTBLTitle
         try { LoadSavedRecalls(ch, await _gameDb.LoadRecallsAsync(ch.CharId)); }                          // CTBLRecallMon / Maintain
-        catch (Exception ex) { _log.LogWarning(ex, "Char {Char} summon load failed; continuing without them.", ch.CharId); }
+        catch (Exception ex) when (IsMissingInBaseline(ex)) { _log.LogWarning(ex, "Char {Char} summon load failed; continuing without them.", ch.CharId); }
 
         foreach (var sk in await _gameDb.LoadSkillsAsync(ch.CharId))
             if (!IsGuildSkill(sk.SkillId))                                     // those come from the guild's tables
@@ -686,19 +713,19 @@ public sealed partial class MapService
                 ch.HotkeyPages.Add(page);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (IsMissingInBaseline(ex))
         {
             _log.LogWarning(ex, "Char {Char} hotkey load failed; continuing without hotkeys.", ch.CharId);
         }
 
         // Quest progress (C++ char-enter quest load): rebuild m_mapQUEST from the saved rows — the read-back
-        // counterpart of the Phase-25 quest save, so accepted quests survive relog. Best-effort.
+        // counterpart of the Phase-25 quest save, so accepted quests survive relog.
         try
         {
             var (qRows, qTerms) = await _gameDb.LoadQuestsAsync(ch.CharId);
             LoadQuestProgress(ch, qRows, qTerms);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (IsMissingInBaseline(ex))
         {
             _log.LogWarning(ex, "Char {Char} quest-progress load failed; continuing without quests.", ch.CharId);
         }

@@ -109,8 +109,9 @@ to respawn, is done — see the review section).
   granted) → `client CS_CONREADY_REQ` → player goes live and exchanges `CS_ENTER_ACK` with neighbours.
 - [x] **Character resolution** — `GameDatabase.LoadCharAsync` loads the persistent appearance row from
   `TCHARTABLE` (`CTBLChar` subset), overlaid with world-provided name/map/position/guild/party from the
-  handshake packets. **Degrades DB-free**: with no reachable game DB the char is synthesized (neutral
-  newbie at the observed fresh spawn) so the whole flow still completes.
+  handshake packets. **Degrades DB-free**: with no game DB the char is synthesized (neutral
+  newbie at the observed fresh spawn) so the whole flow still completes. With one, a load that fails refuses the entry
+  (`CN_INTERNAL`): a character read in part would be saved back without the rest. The load waits for the saves already queued.
 - [x] **Movement / view** — `CS_MOVE_REQ`→`CS_MOVE_ACK` (incl. the `> 3.40` speed-hack kick),
   `CS_JUMP_REQ`→`CS_JUMP_ACK`, `CS_BLOCK_REQ`→`CS_BLOCK_ACK`, broadcast to neighbours; `CS_ENTER_ACK`
   (the full appearance/position/state block) and `CS_LEAVE_ACK` on entry/exit.
