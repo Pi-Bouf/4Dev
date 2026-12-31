@@ -1,4 +1,4 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TItemUpCashDlg.h"
 #include "TClientGame.h"
 #include "TClientItem.h"

@@ -1,7 +1,7 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TClientGame.h"
 #include "TClientWnd.h"
-#include "Resource.h"
+#include "resource.h"
 #include "BattleRankTex.h"
 
 CBattleRankTex::MAPRANKTEX CBattleRankTex::m_mapRANK;

@@ -2,7 +2,7 @@
 #include "TFameRank.h"
 #include "TRankingNewDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 BYTE CTRankingNewDlg::m_bTabIndex = CTRankingNewDlg::TRANKINFO_TAB_TOTAL;
 

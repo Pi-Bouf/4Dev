@@ -1,4 +1,4 @@
-﻿#include "stdafx.h"
+﻿#include "StdAfx.h"
 #include "TCharInfoNewWarDlg.h"
 #include "TClientGame.h"
 #include "TCharInfoNewInner.h"

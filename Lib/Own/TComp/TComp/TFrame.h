@@ -9,7 +9,7 @@
 #pragma once
 #endif // _MSC_VER > 1000
 
-#include "TTooltip.h"
+#include "TToolTip.h"
 class CTachyonWnd;
 
 class TFrame : public TComponent

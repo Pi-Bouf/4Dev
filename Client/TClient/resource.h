@@ -55,6 +55,7 @@
 #define TERR_CHANGECHARBASE_FAIL        1193
 #define IDC_DRAGSIZE                    1275
 #define IDC_CURSOR1                     1275
+#define AFX_IDS_APP_TITLE               0xE000
 #define AFX_IDS_APP_TITLE_GOA           1276
 #define AFX_IDS_APP_TITLE_GLOBAL        1277
 #define AFX_IDS_APP_TITLE_RUSSIA        1278

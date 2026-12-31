@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TSelectCountry.h"
 #include "TClientGame.h"
 

@@ -71,8 +71,8 @@ Database schema changes are applied as tracked migrations — see `Database/migr
 ### 2) Windows / Linux console executable
 
 ```powershell
-pwsh ./publish-console.ps1
-# -> publish/win-x64/TLogin.Server.exe   and   publish/linux-x64/TLogin.Server
+docker compose run --rm server-publish     # from the repo root, or: just docker-build-servers
+# -> Servers/Services/TLogin/TLogin.Server.exe   (Linux: add "-e RIDS=linux-x64" after --rm, -> build/servers/linux-x64/TLogin/)
 ```
 
 Edit the `appsettings.json` next to the binary (or set environment overrides) to point at your SQL

@@ -2,7 +2,7 @@
 #include "TNormalCabinetDlg.h"
 #include "TClientGame.h"
 #include "TClient.h"
-#include "Resource.h"
+#include "resource.h"
 
 // CTCashCabinetDlg
 // ====================================================================================================

@@ -11,17 +11,18 @@ modified fork of it. When something here looks dated, that fork is the modernize
 `..\4retro-4ever\CLAUDE.md` for the contrast (it rewrote servers as console apps + INI config, added a
 .NET login server, DB migrations, and a launcher).
 
-Everything is **C++ targeting Win32/x86** (the servers are **ATL/COM**, the client is **MFC + DirectX 9**),
+Everything is **C++ targeting Win32/x86** (the servers are **ATL/COM**, the client is **C++ without MFC or ATL**),
 built with **MSVC** — the projects are `PlatformToolset v141` (Visual Studio 2017), a handful still on
 `v140` (VS 2015). There is no cross-platform build and no .NET anywhere in this release.
 
 ### Layout
 
 ```
-Client/    C++ game client source (TClient.sln) + TClientCmd.tif (the compiled-UI artifact shipped with source)
+Client/    C++ game client source (CMake) + TClientCmd.tif (the compiled-UI artifact shipped with source)
 Lib/       Own/ (engine + UI + net libraries, each its own .sln) and 3rdParty/
 Servers/   The ATL Windows-service cluster (TServer.sln) + TLogSvr (own sln)
-Tools/     Server-side build tools — Happy (moved here from Servers/Tools/Happy), plus TLauncher, TCMLParser
+Tools/     Server-side build tools — Happy (moved here from Servers/Tools/Happy), plus the .NET launcher (TLauncher.*), TCMLParser (UI script compiler)
+           and TLauncher (the old C++ launcher: sources kept for reference, no longer built)
 Game/      The COMPILED runtime client + all assets (this is what actually runs; = 4retro's Game/)
 Install Services/   .lnk shortcuts that install each server as a Windows service
 Reg Services/       .reg files that seed each service's registry config (see "Deployment" below)
@@ -35,7 +36,8 @@ Database/baseline/   Clean SQL Server baselines, no player data (the original *_
 ## Building
 
 No CLI/test harness — build with MSBuild or open the `.sln` in Visual Studio. All projects are **x86**.
-The servers need the **ATL** workload installed (ATL is what `_AtlModule`/`.rgs`/`.idl` require).
+The servers need the **ATL** workload installed (ATL is what `_AtlModule`/`.rgs`/`.idl` require) and Happy
+needs **MFC**: neither is in `.vsconfig`, which only lists what the client needs.
 
 ```powershell
 # Server cluster — TWorldSvr, TLoginSvr, TMapSvr, TControlSvr, TPatchSvr, TBoWSvr, TBRSvr, TNetLib, TProtocol
@@ -44,11 +46,12 @@ msbuild Servers\TServer.sln /p:Configuration=Release /p:Platform=x86
 # Log server is a SEPARATE solution (UDP log sink), not part of TServer.sln
 msbuild Servers\TLogSvr\4SLogServer.sln /p:Configuration=Release /p:Platform=x86
 
-# Client — TClient, Engine Lib, TChart, TCML, TComp, HwidLib
-msbuild Client\TClient.sln /p:Configuration=Release /p:Platform=x86
+# Client — CMake, x64 only (see Client/BUILD-CMAKE.md)
+.\Client\build.ps1                               # Windows
+docker compose run --rm client-build             # Linux
 
-# Shared libraries can also be built standalone (each has its own .sln under Lib\Own\*)
-msbuild "Lib\Own\Engine Lib\Engine Lib.sln" /p:Configuration=Release /p:Platform=x86
+# UI script compiler (.tsc <-> TClientCmd.tif)
+.\Client\build.ps1 -Target TCMLParser
 
 # Server-side tool
 msbuild Tools\Happy\Happy.sln /p:Configuration=Release /p:Platform=x86
@@ -114,15 +117,15 @@ pattern is the familiar one — worker threads pull completed IOCP I/O, parse th
 
 ## Client architecture
 
-`Client/TClient.sln` builds the **MFC** game client (rendered with **DirectX 9, June 2010 SDK**) from
+`Client/CMakeLists.txt` builds the game client (x64; SDL3 window, bgfx renderer, Direct3D 9 on Windows only) from
 these projects:
 
 - **`TClient`** — the game client app (`Client/TClient/`, with `global/` and `History Files/`). There is **no separate launcher project** in this release (the fork added a "4Retro" launcher).
-- **`Engine Lib`** — the **Tachyon 3D engine**: D3D9 device/camera/font/light wrappers, audio, skeletal animation, crypto, and the MFC `CTachyonApp`/`CTachyonWnd` base classes.
+- **`Engine Lib`** — the **Tachyon 3D engine**: D3D9 device/camera/font/light wrappers, audio, skeletal animation, crypto, and the `CTachyonApp`/`CTachyonWnd` base classes.
 - **`TCML`** — parser for **TCML**, the XML-like UI markup language.
 - **`TComp`** — the UI widget toolkit built on TCML (TButton/TEdit/TList/TFrame/… : `TComponent : CWnd`).
 - **`TChart`** — loads compiled game data tables (`.tcd`) and localized strings.
-- **`HwidLib`** — hardware-ID fingerprinting for account binding / anti-cheat (also has its own `.sln` under `Lib/Own/HwidLib`).
+- **`HwidLib`** — hardware-ID fingerprinting for account binding / anti-cheat (Windows only).
 
 `Lib/Own/` additionally contains **`TachyonControl`** and the **`TProtocol`** include package. Third-party
 code lives under `Lib/3rdParty/`.

@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 
 
 CTAuctionMyBid::CTAuctionMyBid( TComponent* pParent, FRAMEDESC_SHAREDPTR pDESC )

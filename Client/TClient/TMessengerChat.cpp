@@ -1,10 +1,10 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TMessengerChat.h"
 #include "TClientGame.h"
 #include "TMessengerBase.h"
 #include "TMsgGroupList.h"
 #include "TClient.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ===============================================================================
 FRAMEDESC_SHAREDPTR					CTMessengerChat::ms_ChatFrameDesc = NULL;

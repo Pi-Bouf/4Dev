@@ -4141,7 +4141,7 @@ struct SmoothData
 #include "TClientPath.h"
 #include "TClientTerm.h"
 #include "TClientBSP.h"
-#include "TClientSFX.h"
+#include "TClientSfx.h"
 #include "TClientMAP.h"
 #include "TClientKEY.h"
 #include "TClientCAM.h"

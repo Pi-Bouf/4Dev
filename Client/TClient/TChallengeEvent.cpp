@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TChallengeEvent.h"
 
 CTChallengeEvent::CTChallengeEvent(TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

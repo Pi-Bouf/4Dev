@@ -14,10 +14,6 @@ Node::Node()
 {
 }
 
-Node::~Node()
-{
-}
-
 CString Node::GetNodeType(BYTE type)
 {
 	CString typeString;
@@ -69,9 +65,9 @@ CString Node::GetNodeType(BYTE type)
 	return typeString;
 }
 
-void Node::AddChild(Node child)
+void Node::AddChild(Node&& child)
 {
-	childs.push_back(child);
+	childs.push_back(std::move(child));
 }
 
 CString Node::GetAllString()
@@ -92,7 +88,7 @@ CString Node::GetAllString()
 
 	// Attributes
 	for (int i = 0; i < attributes.size(); i++) {
-		NodeAttribute currentAttribute = attributes[i];
+		NodeAttribute& currentAttribute = attributes[i];
 
 		if (currentAttribute.GetValue() != "LIKE_NULL" && currentAttribute.GetValue() != "") {
 			result += " ";
@@ -120,9 +116,7 @@ CString Node::GetAllString()
 
 	// Childs
 	for (int i = 0; i < childs.size(); i++) {
-		Node currentNode = childs[i];
-
-		result += currentNode.GetAllString();
+		result += childs[i].GetAllString();
 	}
 
 #pragma region TABULATION
@@ -344,15 +338,11 @@ Node Node::FromFrameDesc(COMPINST vComp, DefineValues *defineValues, int frameLe
 #pragma endregion
 
 #pragma region TEXT
-	if (vComp.m_strText != LIKE_NULL) {
-		attributes.push_back(NodeAttribute::FromNameAndValue("TEXT", CString(vComp.m_strText)));
-	}
+	attributes.push_back(NodeAttribute::FromNameAndValue("TEXT", vComp.m_strText));
 #pragma endregion
 
 #pragma region TOOLTIP
-	if (vComp.m_strTooltip != LIKE_NULL) {
-		attributes.push_back(NodeAttribute::FromNameAndValue("TOOLTIP", CString(vComp.m_strTooltip)));
-	}
+	attributes.push_back(NodeAttribute::FromNameAndValue("TOOLTIP", vComp.m_strTooltip));
 #pragma endregion
 
 	return Node(vComp, frameLevel, attributes);

@@ -1,7 +1,7 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TKeySettingDlg.h"
 #include "TClientWnd.h"
-#include "Resource.h"
+#include "resource.h"
 
 // =========================================================================
 CTKeySettingDlg::CTKeySettingDlg(TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

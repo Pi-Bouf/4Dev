@@ -1,7 +1,7 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TMailSendDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 // =======================================================
 CTMailSendDlg::CTMailSendDlg(TComponent* pParent, FRAMEDESC_SHAREDPTR pDesc)

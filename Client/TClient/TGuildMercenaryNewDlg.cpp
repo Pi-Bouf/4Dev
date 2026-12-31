@@ -2,7 +2,7 @@
 #include "TFameRank.h"
 #include "TGuildMercenaryNewDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TClient.h"
 #include "TGuildPointRewardFrame.h"
 #include "TMailSendDlg.h"

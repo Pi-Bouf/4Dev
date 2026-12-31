@@ -1,7 +1,7 @@
 
 //Rijndael.cpp
 
-#include "stdafx.h"
+#include "StdAfx.h"
 #include <cstring>
 #include <exception>
 #include "Rijndael.h"

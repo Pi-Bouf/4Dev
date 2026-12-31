@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "TShopItem.h"
 #include "TShopDlg.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ====================================================================================================
 CTShopDlg::CTShopDlg(TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc, TSHOP_TYPE eShopType)

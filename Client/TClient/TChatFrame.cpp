@@ -1,4 +1,4 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TClientGame.h"
 #include "TMiniPopupDlg.h"
 #include "TClient.h"

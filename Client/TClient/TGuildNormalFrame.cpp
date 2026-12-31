@@ -1,8 +1,8 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TCommunityDlg.h"
 #include "TGuildNormalFrame.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ======================================================================
 CTGuildNormalFrame::CTGuildNormalFrame(TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

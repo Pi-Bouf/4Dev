@@ -1,4 +1,4 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TMailAskMoneyDlg.h"
 #include "TMailListFrame.h"
 #include "TClientGame.h"

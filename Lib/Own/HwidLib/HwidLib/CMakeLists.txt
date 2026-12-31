@@ -1,4 +1,4 @@
-# Hardware-ID fingerprinting (HwidLib.vcxproj)
+# Hardware-ID fingerprinting
 
 add_library(HwidLib STATIC
     __CpuInfo.cpp

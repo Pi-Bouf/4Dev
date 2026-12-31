@@ -1,4 +1,4 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TMessengerBase.h"
 #include "TSoulmateFrame.h"
 #include "TMsgGroupList.h"
@@ -6,7 +6,7 @@
 #include "TClientWnd.h"
 #include "TClientGame.h"
 #include "TMessengerChat.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ======================================================================
 CTMessengerBase::CTMessengerBase(TComponent* pParent, FRAMEDESC_SHAREDPTR pDesc)

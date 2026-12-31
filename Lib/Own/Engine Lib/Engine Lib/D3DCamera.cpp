@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "StdAfx.h"
 
 
 // Item 3: render distance. The perspective world far clip plane was hardcoded to 300,

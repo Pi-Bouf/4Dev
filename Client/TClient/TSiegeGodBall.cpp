@@ -1,4 +1,4 @@
-﻿#include "stdafx.h"
+﻿#include "StdAfx.h"
 #include "TSiegeGodBall.h"
 
 CTGodBall::MAP_RESOURCE_BALL CTGodBall::m_mapResBall;

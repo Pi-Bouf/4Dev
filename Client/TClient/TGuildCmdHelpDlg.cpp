@@ -1,6 +1,6 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TGuildCmdHelpDlg.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ======================================================================
 CTGuildCmdHelpDlg::CTGuildCmdHelpDlg( TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

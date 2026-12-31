@@ -1,5 +1,5 @@
-﻿#include "StdAfx.h"
-#include ".\tchart.h"
+﻿#include "stdafx.h"
+#include "TChart.h"
 
 #define MODIFY_ITEM_EFFECT
 

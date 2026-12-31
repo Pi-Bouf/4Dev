@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "TCompanionAttrs.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TCompanionInner.h"
 
 #define ID_PET_STRVAL (0x00006685)

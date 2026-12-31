@@ -1,6 +1,6 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TPetMakeDlg.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ======================================================================
 CTPetMakeDlg::CTPetMakeDlg(TComponent* pParent, FRAMEDESC_SHAREDPTR pDesc, CD3DDevice* pDevice)

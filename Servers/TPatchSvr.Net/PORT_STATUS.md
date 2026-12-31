@@ -51,7 +51,7 @@ newer than the client's version. There is no game state — each handler runs on
 - [x] **Tests** — `TPatch.Protocol.Tests` (6: 8-byte framing, string/scalar round-trip, past-end zero-fill,
   monitor skip) + `TPatch.Server.Tests` (8: every handler exercised end-to-end over the real net path with a
   fake `IPatchSource`, including close-after-`PATCHSTART`/`PREPATCHCOMPLETE` and unknown-id close).
-- [x] **Docker / publish** — `Dockerfile` (EXPOSE 3715) + `publish-console.ps1`, matching the TWorld layout.
+- [x] **Docker / publish** — `Dockerfile` (EXPOSE 3715) + the root `server-publish` service, matching the TWorld layout.
 
 ## Adapted / behavioral notes
 

@@ -1,79 +1,49 @@
-// TCMLParserDlg.h : header file
+// TCMLParserDlg.h : the tool's window, and its compile / decompile work
 //
 
 #pragma once
-#include <vector>
-#include "afxwin.h"
+#include "Resource.h"
 #include "DefineValues.h"
-#include "DefineValue.h"
-#include "Nodes.h"
 #include "Node.h"
 
+// True when the tool runs from the command line: no window, no message box.
+extern bool g_bBatch;
 
-// CTCMLParserDlg dialog
-class CTCMLParserDlg : public CDialog
+
+class CTCMLParserDlg
 {
-// Construction
 public:
-	CTCMLParserDlg(CWnd* pParent = NULL);	// standard constructor
+	CTCMLParserDlg();
 
-// Dialog Data
-	enum { IDD = IDD_TCMLPARSER_DIALOG };
+	INT_PTR DoModal( HINSTANCE hInstance);
 
-	protected:
-	virtual void DoDataExchange(CDataExchange* pDX);	// DDX/DDV support
+	// Compile a .tsc into a v2 .tif (identical image-list children stored once, see TCML_TIF_V2_MAGIC).
+	BOOL CompileTIF( LPCSTR szSRC, LPCSTR szDEST);
 
-public:
-	CString m_strDESTFOLDER;
-	CString m_strSRCFOLDER;
-	CString m_strHEADERFOLDER;
+	// Decompile m_strDEST (v1 or v2) into DECOMPILED_*.tsc, in the current folder.
+	BOOL Decompile();
 
 	CString m_strDEST;
 	CString m_strSRC;
 	CString m_strHEADER;
 
-	CButton m_cDEST;
-	CButton m_cSRC;
-	CButton m_cHEADER;
-
 private:
+	static INT_PTR CALLBACK DlgPROC( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam);
+	void OnInitDialog( HWND hWnd);
+	BOOL OnCommand( WORD wID);
+	void Message( LPCSTR szTEXT);
+
+	void LoadHeaders();
+	BOOL LoadFrames();
+	Node ConvertFrame(FILE *pFILE, bool isFrame, int level);
+	void SkipFRAME( FILE *pFILE);
+
+	HWND m_hWnd;
+	CString m_strDESTFOLDER;
+	CString m_strSRCFOLDER;
 	DefineValues defineValues;
-	Nodes nodes;
-
-// Implementation
-protected:
-	HICON m_hIcon;
-
-public:
-	int GetNodeCount( LP_COMPDESC pCOMP);
-	void WriteFRAME(
-		CFile *pFILE,
-		LP_COMPDESC pCOMP);
-
-	// Head-less batch decompile entry (LoadHeaders + LoadFrames).
-	void RunBatch();
-
-	// Compile a .tsc into a v2 .tif (identical image-list children stored once, see TCML_TIF_V2_MAGIC).
-	BOOL CompileTIF( LPCSTR szSRC, LPCSTR szDEST);
 
 	// v2 decompile: file offset + child count of each shared child list
 	std::vector<long> m_vSHAREDPOS;
 	std::vector<int> m_vSHAREDCOUNT;
-	void SkipFRAME( FILE *pFILE);
-
-	// Generated message map functions
-	virtual BOOL OnInitDialog();
-	afx_msg void OnSysCommand(UINT nID, LPARAM lParam);
-	afx_msg void OnPaint();
-	afx_msg HCURSOR OnQueryDragIcon();
-	DECLARE_MESSAGE_MAP()
-	afx_msg void OnBnClickedButtonSrc();
-	afx_msg void OnBnClickedButtonDest();
-	afx_msg void OnBnClickedButtonHeader();
-	afx_msg void OnBnClickedCompile();
-	afx_msg void OnBnClickedDecompile();
-	void LoadHeaders();
-	void LoadFrames();
-	Node ConvertFrame(FILE *pFILE, bool isFrame, int level);
-	CString GetFormattedType(byte id);
 };

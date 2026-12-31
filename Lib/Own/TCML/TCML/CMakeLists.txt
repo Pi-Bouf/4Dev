@@ -1,4 +1,4 @@
-# TCML UI markup parser (TCML.vcxproj)
+# TCML UI markup parser
 
 add_library(TCML STATIC
     cinterf.cpp

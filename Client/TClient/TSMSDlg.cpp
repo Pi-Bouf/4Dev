@@ -1,7 +1,7 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TSMSDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 #include "Curse.h"
 
 // ======================================================================

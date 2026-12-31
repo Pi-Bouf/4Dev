@@ -1,7 +1,7 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TGuildMoneyDonDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ====================================================================
 CTGuildMoneyDonDlg::CTGuildMoneyDonDlg(TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

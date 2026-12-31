@@ -1,4 +1,4 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TNumberEdit.h"
 #include "TClientGame.h"
 #include "TClientWnd.h"

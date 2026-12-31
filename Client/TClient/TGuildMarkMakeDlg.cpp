@@ -1,7 +1,7 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TGuildMarkMakeDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ====================================================================
 CTGuildMarkMakeDlg::CTGuildMarkMakeDlg(TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

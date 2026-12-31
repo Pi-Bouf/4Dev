@@ -1,7 +1,7 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TGuildTerritoryFrame.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ====================================================================
 CTGuildTerritoryFrame::CTGuildTerritoryFrame(TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

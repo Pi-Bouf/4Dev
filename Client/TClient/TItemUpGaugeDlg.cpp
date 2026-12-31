@@ -1,4 +1,4 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TItemUpGaugeDlg.h"
 #include "TClientGame.h"
 #include "TColorPicker.h"

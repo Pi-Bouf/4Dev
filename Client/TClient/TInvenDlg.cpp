@@ -1,7 +1,7 @@
 ﻿#include "StdAfx.h"
 #include "TClientGame.h"
 #include "TClient.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TCharInfoNewInner.h"
 
 TFRAMEOFFSET CTInvenDlg::m_vSubInvenPos[ MAX_SUBINVEN ] =

@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "StdAfx.h"
 
 BYTE CTShow::m_bMasterVolume = VOLUME_MAX;
 BYTE CTShow::m_bON = TRUE;

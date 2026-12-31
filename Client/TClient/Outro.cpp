@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "Outro.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TClientWnd.h"
 
 #define OUTRO_MAX	(BYTE) 22

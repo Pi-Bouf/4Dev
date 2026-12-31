@@ -1,4 +1,4 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TGuildAppInnerFrame.h"
 #include "TClientGame.h"
 

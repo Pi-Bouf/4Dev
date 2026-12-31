@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TProfile.h"
 
 LARGE_INTEGER CProfileSample::m_liFrequency;

@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "TClientGame.h"
 #include "TClientWnd.h"
-#include "Resource.h"
+#include "resource.h"
 
 
 CTSkillDlg::CTSkillDlg( TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)

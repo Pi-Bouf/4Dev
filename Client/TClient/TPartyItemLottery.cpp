@@ -1,7 +1,7 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TPartyItemLottery.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ===============================================================================
 CTPartyItemLottery::VECTORINSTANCES		CTPartyItemLottery::ms_vFREES;

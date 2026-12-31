@@ -1,5 +1,5 @@
 #include "StdAfx.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TSiegeUI.h"
 #include "TClientGame.h"
 

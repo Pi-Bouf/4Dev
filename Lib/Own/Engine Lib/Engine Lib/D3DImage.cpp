@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "StdAfx.h"
 
 DWORD CD3DImage::m_dwScreenX = 1024;
 DWORD CD3DImage::m_dwScreenY = 768;

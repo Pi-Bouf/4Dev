@@ -1,4 +1,4 @@
-# Tachyon 3D engine (Engine Lib.vcxproj)
+# Tachyon 3D engine
 
 set(EngineLib_SOURCES
     D3DCamera.cpp
@@ -88,7 +88,7 @@ target_include_directories(EngineLib
 # zlib: the prebuilt library on Windows, the system's on Linux.
 if(WIN32)
     target_include_directories(EngineLib PUBLIC "${TCLIENT_LIB_3RD}/zlib/include")
-    target_link_directories(EngineLib PUBLIC "${TCLIENT_LIB_3RD}/zlib/lib/${TCLIENT_ARCH}")
+    target_link_directories(EngineLib PUBLIC "${TCLIENT_LIB_3RD}/zlib/lib/x64")
     target_link_libraries(EngineLib PUBLIC zlibstatic)
 else()
     target_link_libraries(EngineLib PUBLIC ZLIB::ZLIB)

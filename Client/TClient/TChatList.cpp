@@ -1,4 +1,4 @@
-﻿#include "Stdafx.h"
+﻿#include "StdAfx.h"
 #include "TClientGame.h"
 
 #define TINSTALL_ALPHA( dwColor, bAlpha)			DWORD(((DWORD(bAlpha) << 24) & 0xFF000000) | (DWORD(dwColor) & 0x00FFFFFF))

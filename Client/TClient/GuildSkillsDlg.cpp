@@ -2,7 +2,7 @@
 #include "TFameRank.h"
 #include "GuildSkillsDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TClient.h"
 #include "TClientWnd.h"
 

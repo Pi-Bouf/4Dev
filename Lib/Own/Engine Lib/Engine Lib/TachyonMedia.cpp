@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TMiniAudio.h"
 
 BYTE CTachyonMedia::m_bMasterVolume = VOLUME_MAX;

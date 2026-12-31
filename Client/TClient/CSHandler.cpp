@@ -1,5 +1,5 @@
-﻿#include "stdafx.h"
-#include "Resource.h"
+﻿#include "StdAfx.h"
+#include "resource.h"
 #include "TClientWnd.h"
 #include "TItemUpDlg.h"
 #include "TItemRefineDlg.h"

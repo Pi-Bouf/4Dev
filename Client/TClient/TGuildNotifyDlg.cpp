@@ -1,7 +1,7 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TGuildNotifyDlg.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ====================================================================
 const BUTTON_STATE CTGuildNotifyDlg::MODE_BTN_VIEW[MODE_COUNT][BUTTON_COUNT] =

@@ -3,7 +3,7 @@
 #include "TClientGame.h"
 #include "TClientWnd.h"
 #include "TSiegeManager.h"
-#include "Resource.h"
+#include "resource.h"
 
 LPTEXTURESET CTClientMAP::m_pTPURSUITDIR = NULL;
 LPTEXTURESET CTClientMAP::m_pTDEADDIR = NULL;

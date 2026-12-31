@@ -192,9 +192,9 @@ Wiring:
 
 | File | Source / origin | Purpose |
 |---|---|---|
-| `TClient.exe` | `Client/TClient.sln` → `TClient` (`CTClientApp`, MFC+DX9) | The game client itself |
+| `TClient.exe` | `Client/CMakeLists.txt` → `TClient` (`CTClientApp`) | The game client itself |
 | `TClient.pdb` | Same build | Debug symbols; read at crash time by `CTMiniDump` |
-| `4Story.exe` | `Tools/TLauncher/` (classic MFC, `CStoryApp`/`CStoryDlg`) | Legacy launcher (patch + settings + Play) |
+| `4Story.exe` | `Tools/TLauncher/` (classic MFC, `CStoryApp`/`CStoryDlg`; no longer built) | Legacy launcher (patch + settings + Play) |
 | `TLauncher.Wpf.exe` | `Tools/TLauncher.Wpf/` + `Tools/TLauncher.Core/` (WPF, net10) | **Current** launcher (newest file). Reads `config.ini` `[Launcher]`, patches, then `Patcher.Launch(exePath=TClient.exe)`. See [[tlauncher-net]] |
 | `Uninstall.exe` + `Uninstall.ini` | Third-party installer — **no source in repo** | `Uninstall.ini` `[f]` = plaintext manifest of installed files under `Araz4Story PvP\` |
 | `dbghelp.dll` | Microsoft Debug Help Library (redist) | `CTMiniDump` (`Client/TClient/TMiniDump.cpp`) calls `MiniDumpWriteDump`; wired at `TClient.cpp:618` |

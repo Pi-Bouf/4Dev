@@ -1,4 +1,4 @@
-﻿#include "stdafx.h"
+﻿#include "StdAfx.h"
 #include "TClientGame.h"
 #include "TCompanionInner.h"
 #include "TClientCompanion.h"

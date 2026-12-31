@@ -1,4 +1,4 @@
-# The game client (TClient.vcxproj)
+# The game client
 
 set(TClient_SOURCES
     ../../Lib/Own/GameConfig/GameConfig.cpp
@@ -287,7 +287,7 @@ target_include_directories(TClient PRIVATE
     "${CMAKE_CURRENT_BINARY_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${TCLIENT_LIB_OWN}/GameConfig"
-    "${TCLIENT_LIB_OWN}/TProtocol/Include"
+    "${TCLIENT_LIB_OWN}/TProtocol/include"
     "${TCLIENT_ROOT}/Client/History Files"
 )
 target_link_libraries(TClient PRIVATE
@@ -310,7 +310,6 @@ if(WIN32)
         /DEBUG
         /INCREMENTAL:NO
         /LARGEADDRESSAWARE
-        $<$<STREQUAL:${TCLIENT_ARCH},x86>:/SAFESEH:NO>
         /OPT:REF
         /OPT:NOICF
         /MAP
@@ -357,4 +356,12 @@ endif()
 # Resources are Korean (Culture=0x0412).
 if(WIN32)
     set_source_files_properties(TClient.rc PROPERTIES COMPILE_OPTIONS "/l0x0412" COMPILE_DEFINITIONS KOREA)
+endif()
+
+# Copy TClient.exe into Game/ after each build.
+option(TCLIENT_DEPLOY_TO_GAME "Copy TClient.exe into the Game folder after building" OFF)
+if(TCLIENT_DEPLOY_TO_GAME)
+    add_custom_command(TARGET TClient POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:TClient>" "${TCLIENT_ROOT}/Game/TClient.exe"
+        COMMENT "Deploying TClient.exe to Game/")
 endif()

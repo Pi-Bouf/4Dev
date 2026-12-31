@@ -8,16 +8,12 @@ DefineValue::DefineValue(string name, string hex)
 	this->realValue = std::stoi(this->hex, 0, 16);
 }
 
-DefineValue::~DefineValue()
-{
-}
-
-int DefineValue::getRealValue()
+int DefineValue::getRealValue() const
 {
 	return this->realValue;
 }
 
-CString DefineValue::getName()
+const CString& DefineValue::getName() const
 {
 	return this->name;
 }

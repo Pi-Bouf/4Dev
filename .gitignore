@@ -69,6 +69,7 @@ enc_temp_folder/
 
 # ----- Built executables (original assets like Game\Uninstall.exe stay tracked) -----
 /Servers/Services/*.exe
+/Servers/Services/T*/
 /Servers/Servicesd/*.exe
 /Game/TClient.exe
 

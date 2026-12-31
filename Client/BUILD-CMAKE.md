@@ -1,19 +1,18 @@
 # Building the client with CMake
 
-`Client/CMakeLists.txt` builds the same six projects as `TClient.sln` (TClient, Engine Lib, TChart,
-TCML, TComp, HwidLib) with the same Release|Win32 flags. The resulting `TClient.exe` matches the
-MSBuild one (same objects, same link options, same manifest). `TClient.sln` still works and is
-unchanged.
+`Client/CMakeLists.txt` builds the client and its libraries (TClient, Engine Lib, TChart, TCML,
+TComp, HwidLib), **64-bit only**, for Windows and Linux. For Linux, see `Dockerfile` (`docker compose
+run --rm client-build` from the repo root) or `build-linux.sh`. The rest of this page is about Windows.
 
 ## Requirements
 
 Visual Studio 2026 (or its Build Tools) with:
 - Desktop development with C++, x86/x64 tools and the Windows 11 SDK (10.0.26100)
-- C++ MFC for the latest build tools (x86 & x64)
+- C++ Clang Compiler for Windows
 
 The repo-root `.vsconfig` lists exactly these components: in the Visual Studio Installer, use
 *More > Import configuration* and pick it (Visual Studio also offers to install them when it opens
-the repo). ATL is there for the servers.
+the repo). MFC and ATL are not needed: only `Tools/Happy` and the old C++ servers still use them.
 
 CMake and Ninja come with Visual Studio. Everything else (DirectX 9 SDK, zlib, HShield) is in
 `Lib/3rdParty`.
@@ -21,32 +20,25 @@ CMake and Ninja come with Visual Studio. Everything else (DirectX 9 SDK, zlib, H
 ## Build
 
 ```powershell
-.\Client\build.ps1            # Ninja + MSVC x86 -> build\msvc-x86\bin\TClient.exe
-.\Client\build.ps1 -Deploy    # also copies TClient.exe into Game\
-.\Client\build.ps1 -Clean     # from scratch
+.\Client\build.ps1                    # clang-cl -> build\clang-x64\bin\TClient.exe
+.\Client\build.ps1 -Deploy            # also copies TClient.exe into Game\
+.\Client\build.ps1 -Clean             # from scratch
+.\Client\build.ps1 -Preset msvc-x64   # MSVC -> build\msvc-x64\bin\TClient.exe
+.\Client\build.ps1 -Target TCMLParser # the UI script compiler -> build\clang-x64\bin\TCMLParser.exe
 ```
 
-`build.ps1` enters the x86 developer environment itself. From an existing x86 developer prompt:
+`TCMLParser` (`Tools/TCMLParser`) turns UI scripts (`.tsc`) into `Game/TClientCmd.tif` and back. Without
+arguments it opens its window; `TCMLParser.cpp` lists the command lines.
+
+`build.ps1` enters the x64 developer environment itself. From an existing x64 developer prompt:
 
 ```powershell
 cd Client
-cmake --preset msvc-x86
-cmake --build --preset msvc-x86
-```
-
-Or, without a developer prompt, with the Visual Studio generator (opens in Visual Studio too):
-
-```powershell
-cd Client
-cmake --preset vs-x86
-cmake --build --preset vs-x86     # -> build\vs-x86\bin\Release\TClient.exe
+cmake --preset clang-x64
+cmake --build --preset clang-x64
 ```
 
 ## clang-cl
-
-```powershell
-.\Client\build.ps1 -Preset clang-x86    # -> build\clang-x86\bin\TClient.exe (lld-link)
-```
 
 Needs the *C++ Clang Compiler for Windows* component (in `.vsconfig`). clang is the compiler of
 the Linux/macOS port, so keep this preset building. What it requires from the code:
@@ -62,10 +54,8 @@ the Linux/macOS port, so keep this preset building. What it requires from the co
 
 ## Notes
 
-- 32-bit only for now; configuring for x64 stops with an error.
 - The old DirectX SDK include folder must come after the Windows SDK one (its dxgi headers are
-  older). `cmake/TClientCommon.cmake` handles that for both generators.
+  older). `cmake/TClientCommon.cmake` handles that.
 - Do not add `/Gy-`: `/O2` implies `/Gy`, which `/OPT:REF` needs to drop unused functions
   (without it the exe grows by about 490 KB).
-- Source files are listed explicitly in each `CMakeLists.txt`. When adding a file to the
-  `.vcxproj`, add it there too.
+- Source files are listed explicitly in each `CMakeLists.txt`: add new files there.

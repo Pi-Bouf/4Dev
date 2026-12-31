@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 LPTTEXTURE CTRSCSDlg::m_pTBACK = NULL;
 LPTTEXTURE CTRSCSDlg::m_pTRSCS = NULL;

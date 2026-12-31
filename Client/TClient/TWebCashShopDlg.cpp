@@ -1,6 +1,6 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TWebCashShopDlg.h"
-#include "Resource.h"
+#include "resource.h"
 #include "TClientGame.h"
 #include "TClientWnd.h"
 

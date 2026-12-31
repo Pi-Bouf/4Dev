@@ -1,10 +1,10 @@
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TMessengerChatFrame.h"
 #include "TMessengerChat.h"
 #include "TMessengerCommander.h"
 #include "TClient.h"
 #include "TClientGame.h"
-#include "Resource.h"
+#include "resource.h"
 
 // ===============================================================================
 #define SENDERCOLOR_ME		D3DCOLOR_ARGB(255,150,230,150)

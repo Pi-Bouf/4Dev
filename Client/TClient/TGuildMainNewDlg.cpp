@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "TClientGame.h"
 
 CTGuildMainNew::CTGuildMainNew(TComponent *pParent, FRAMEDESC_SHAREDPTR pDesc)
