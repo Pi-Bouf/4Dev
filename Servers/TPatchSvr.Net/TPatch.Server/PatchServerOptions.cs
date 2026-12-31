@@ -12,10 +12,10 @@ public sealed class PatchServerOptions
     public byte GroupId { get; set; } = 0;
 
     /// <summary>FTP/HTTP base URL handed to clients for the full patch (CT_NEWPATCH_ACK / CT_PATCH_ACK).
-    /// This is the value the C++ <c>LoadData</c> hard-codes; override it for your deployment.</summary>
-    public string FtpUrl { get; set; } = "http://ni665833_1.vweb18.nitrado.net/patch/pvp";
+    /// Empty (the default): no file is announced. The C++ <c>LoadData</c> hard-codes someone else's web host here.</summary>
+    public string FtpUrl { get; set; } = "";
 
-    /// <summary>Prepatch (beta) base URL handed to clients in CT_PREPATCH_ACK.</summary>
+    /// <summary>Prepatch (beta) base URL handed to clients in CT_PREPATCH_ACK. Empty: no file is announced.</summary>
     public string PreFtpUrl { get; set; } = "";
 
     /// <summary>Login-server address handed to clients. Overridden at startup by TLoadService when

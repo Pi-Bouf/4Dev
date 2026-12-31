@@ -34,6 +34,9 @@ public sealed class PacketConnection : IAsyncDisposable
 
     public IPEndPoint? RemoteEndPoint { get; }
 
+    /// <summary>A peer that has not sent one valid packet within this time is closed; null = no limit.</summary>
+    public TimeSpan? FirstPacketTimeout { get; init; }
+
     public void Send(byte[] packet) => _sendQueue.Writer.TryWrite(packet);
     public void Send(PacketWriter writer) => Send(writer.ToArray());
 
@@ -44,6 +47,7 @@ public sealed class PacketConnection : IAsyncDisposable
     {
         _onPacket = onPacket;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, outerToken);
+        if (FirstPacketTimeout is { } limit) _cts.CancelAfter(limit);
         _sendLoop = SendLoopAsync(linked.Token);
         try
         {
@@ -58,6 +62,7 @@ public sealed class PacketConnection : IAsyncDisposable
     private async Task ReceiveLoopAsync(CancellationToken token)
     {
         var buffer = new byte[64 * 1024];
+        bool waiting = FirstPacketTimeout is not null;
         while (!token.IsCancellationRequested)
         {
             int n;
@@ -77,6 +82,7 @@ public sealed class PacketConnection : IAsyncDisposable
             {
                 while (_framer.TryReadPacket(out var packet))
                 {
+                    if (waiting) { waiting = false; _cts.CancelAfter(Timeout.InfiniteTimeSpan); }
                     if (_onPacket is not null)
                         await _onPacket(this, packet);
                 }

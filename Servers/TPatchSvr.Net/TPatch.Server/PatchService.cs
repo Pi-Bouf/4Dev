@@ -71,7 +71,7 @@ public sealed class PatchService
     private async Task OnNewPatchAsync(PacketConnection conn, PacketReader r)
     {
         uint version = r.ReadUInt32();
-        var files = await SafeFilesAsync(() => _src.GetVersionsAsync(version), "GetVersions");
+        var files = await SafeFilesAsync(_opt.FtpUrl, () => _src.GetVersionsAsync(version), "GetVersions");
         uint minBeta = await SafeMinBetaAsync();
 
         var w = new PacketWriter(Msg.CT_NEWPATCH_ACK);
@@ -95,7 +95,7 @@ public sealed class PatchService
     private async Task OnPatchAsync(PacketConnection conn, PacketReader r)
     {
         uint version = r.ReadUInt32();
-        var files = await SafeFilesAsync(() => _src.GetVersionsAsync(version), "GetVersions");
+        var files = await SafeFilesAsync(_opt.FtpUrl, () => _src.GetVersionsAsync(version), "GetVersions");
 
         var w = new PacketWriter(Msg.CT_PATCH_ACK);
         w.WriteString(_opt.FtpUrl);
@@ -116,7 +116,7 @@ public sealed class PatchService
     private async Task OnPrePatchAsync(PacketConnection conn, PacketReader r)
     {
         uint betaVer = r.ReadUInt32();
-        var files = await SafeFilesAsync(() => _src.GetPreVersionsAsync(betaVer), "GetPreVersions");
+        var files = await SafeFilesAsync(_opt.PreFtpUrl, () => _src.GetPreVersionsAsync(betaVer), "GetPreVersions");
 
         var w = new PacketWriter(Msg.CT_PREPATCH_ACK);
         w.WriteString(_opt.PreFtpUrl);
@@ -137,10 +137,10 @@ public sealed class PatchService
     private async Task OnChangeIfAsync(PacketConnection conn, PacketReader r)
     {
         byte option = r.ReadByte();
-        var files = await SafeFilesAsync(() => _src.GetInterfaceAsync(option), "GetInterface");
+        var files = await SafeFilesAsync(_opt.FtpUrl, () => _src.GetInterfaceAsync(option), "GetInterface");
 
         var w = new PacketWriter(Msg.CT_NEWPATCH_ACK);
-        w.WriteString(_opt.FtpUrl + "/interface");
+        w.WriteString(_opt.FtpUrl.Length == 0 ? "" : _opt.FtpUrl + "/interface");
         w.WriteUInt32(_loginIp);
         w.WriteUInt16(_loginPort);
         w.WriteUInt32(0); // dwMinBetaVer = NULL in the C++
@@ -181,7 +181,13 @@ public sealed class PatchService
         conn.Send(w);
 
         s.IsServer = true;
+        CloseIdle();
+    }
 
+    /// <summary>Closes the clients silent for longer than <c>IdleTimeoutSeconds</c>. The C++ only did it when the control server asked for
+    /// the counts; here a timer does too (<see cref="PatchWorker"/>).</summary>
+    public void CloseIdle()
+    {
         long now = Environment.TickCount64;
         long timeoutMs = _opt.IdleTimeoutSeconds * 1000L;
         foreach (var (c, info) in _sessions.ToArray())
@@ -189,8 +195,9 @@ public sealed class PatchService
                 c.RequestClose();
     }
 
-    private async Task<IReadOnlyList<PatchFile>> SafeFilesAsync(Func<Task<IReadOnlyList<PatchFile>>> load, string what)
+    private async Task<IReadOnlyList<PatchFile>> SafeFilesAsync(string baseUrl, Func<Task<IReadOnlyList<PatchFile>>> load, string what)
     {
+        if (string.IsNullOrWhiteSpace(baseUrl)) return Array.Empty<PatchFile>();   // nowhere to download from
         try { return await load(); }
         catch (Exception ex)
         {

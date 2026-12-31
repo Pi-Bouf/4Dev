@@ -28,9 +28,11 @@ public sealed class ControlWorker : BackgroundService
     private readonly IServiceController _svcCtl;
     private readonly IPlatformMonitor _platform;
     private readonly IFileDeploy _fileDeploy;
+    private readonly IOperatorAuthenticator? _authenticator;
 
     public ControlWorker(IOptions<ControlServerOptions> opt, ILoggerFactory loggerFactory,
-        IServiceController svcCtl, IPlatformMonitor platform, IFileDeploy fileDeploy)
+        IServiceController svcCtl, IPlatformMonitor platform, IFileDeploy fileDeploy,
+        IOperatorAuthenticator? authenticator = null)
     {
         _opt = opt.Value;
         _loggerFactory = loggerFactory;
@@ -38,6 +40,7 @@ public sealed class ControlWorker : BackgroundService
         _svcCtl = svcCtl;
         _platform = platform;
         _fileDeploy = fileDeploy;
+        _authenticator = authenticator;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -60,7 +63,7 @@ public sealed class ControlWorker : BackgroundService
             }
             catch (Exception ex)
             {
-                _log.LogWarning(ex, "Global DB unavailable at startup; continuing DB-less.");
+                _log.LogWarning(ex, "Global DB unavailable at startup; continuing DB-less: no operator can log in until a restart.");
                 db = null;
             }
         }
@@ -74,7 +77,7 @@ public sealed class ControlWorker : BackgroundService
         _log.LogInformation("Control server: {Svc} service(s), {Grp} group(s), {Ev} event(s), myAddr='{Addr}', autoStart={Auto}.",
             state.Services.Count, state.Groups.Count, state.Events.Count, state.MyAddr, state.AutoStart);
 
-        var service = new ControlService(state, db, _loggerFactory.CreateLogger<ControlService>(), _svcCtl, _platform, _fileDeploy);
+        var service = new ControlService(state, db, _loggerFactory.CreateLogger<ControlService>(), _svcCtl, _platform, _fileDeploy, _authenticator);
 
         var batch = Channel.CreateUnbounded<BatchItem>(new UnboundedChannelOptions { SingleReader = true });
         var batchTask = RunBatchAsync(batch.Reader, service, stoppingToken);

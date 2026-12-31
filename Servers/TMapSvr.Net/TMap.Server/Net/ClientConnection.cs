@@ -39,6 +39,9 @@ public sealed class ClientConnection : IClientChannel, IAsyncDisposable
     /// <summary>Per-connection game state (a <c>ClientSession</c>).</summary>
     public object? State { get; set; }
 
+    /// <summary>A peer that has not sent one valid packet within this time is closed; null = no limit.</summary>
+    public TimeSpan? FirstPacketTimeout { get; init; }
+
     public bool UseCrypt
     {
         get => _cipher.UseCrypt;
@@ -58,6 +61,7 @@ public sealed class ClientConnection : IClientChannel, IAsyncDisposable
     {
         _onPacket = onPacket;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, outerToken);
+        if (FirstPacketTimeout is { } limit) _cts.CancelAfter(limit);
         _sendLoop = SendLoopAsync(linked.Token);
         try
         {
@@ -72,6 +76,7 @@ public sealed class ClientConnection : IClientChannel, IAsyncDisposable
     private async Task ReceiveLoopAsync(CancellationToken token)
     {
         var buffer = new byte[64 * 1024];
+        bool waiting = FirstPacketTimeout is not null;
         while (!token.IsCancellationRequested)
         {
             int n;
@@ -91,12 +96,14 @@ public sealed class ClientConnection : IClientChannel, IAsyncDisposable
             {
                 while (_framer.TryReadPacket(out var packet))
                 {
+                    if (Volatile.Read(ref _closed) != 0) return; // closing: only the send queue is still served
                     if (!_cipher.DecryptInbound(packet))
                     {
                         _logger.LogWarning("Dropping {Endpoint}: packet failed decrypt/checksum/sequence.", RemoteEndPoint);
                         return;
                     }
 
+                    if (waiting) { waiting = false; _cts.CancelAfter(Timeout.InfiniteTimeSpan); }
                     if (_onPacket is not null)
                         await _onPacket(this, packet);
                 }
@@ -130,7 +137,9 @@ public sealed class ClientConnection : IClientChannel, IAsyncDisposable
     {
         if (Interlocked.Exchange(ref _closed, 1) != 0) return;
 
+        // What is already queued goes out first (a refusal carries its reason); a peer that no longer reads gets one second.
         _sendQueue.Writer.TryComplete();
+        if (_sendLoop is not null) await Task.WhenAny(_sendLoop, Task.Delay(1000));
         _cts.Cancel();
         if (_sendLoop is not null)
         {

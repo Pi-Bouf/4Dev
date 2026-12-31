@@ -20,6 +20,9 @@ public sealed class PacketServer
 
     public HashSet<IPAddress> PlaintextPeers { get; } = new();
 
+    /// <summary>See <see cref="PacketConnection.FirstPacketTimeout"/>.</summary>
+    public TimeSpan FirstPacketTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
     public int ConnectionCount => _connections.Count;
 
     public async Task ListenAsync(
@@ -57,7 +60,7 @@ public sealed class PacketServer
         Func<PacketConnection, ValueTask>? onConnected,
         CancellationToken token)
     {
-        var conn = new PacketConnection(socket, _logger);
+        var conn = new PacketConnection(socket, _logger) { FirstPacketTimeout = FirstPacketTimeout };
         bool plaintext = conn.RemoteEndPoint is not null && PlaintextPeers.Contains(conn.RemoteEndPoint.Address);
         conn.UseCrypt = !plaintext;
         _connections.TryAdd(conn, 0);

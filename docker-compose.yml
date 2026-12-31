@@ -86,7 +86,7 @@ services:
       World__Db__GameConnectionString: "Server=mssql,1433;Database=TGame_gsp;User ID=sa;Password=${SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
       World__Db__GlobalConnectionString: "Server=mssql,1433;Database=TGlobal_gsp;User ID=sa;Password=${SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
     ports:
-      - "3816:3816"
+      - "127.0.0.1:3816:3816"    # this PC only: the world trusts whoever connects
 
   # Patch server (Servers/TPatchSvr.Net). The launcher connects here first; the server replies with the
   # download base URL + login endpoint + the list of patch files newer than the client's version (from
@@ -108,6 +108,8 @@ services:
       # Login endpoint handed to clients when TLoadService has no topology row (else the DB value wins).
       Patch__LoginAddress: "127.0.0.1"
       Patch__LoginPort: "4816"
+      # Web address of your patch files. Without it no file is announced to the launchers.
+      # Patch__FtpUrl: "https://patch.example.com/4story"
     ports:
       - "3716:3716"
 
@@ -138,7 +140,7 @@ services:
       Control__Servers__0__ServerId: "1"
       Control__Servers__0__Name: "TWORLD_GSP"
     ports:
-      - "3615:3615"
+      - "127.0.0.1:3615:3615"    # this PC only: the operators' port
 
   # Map server (Servers/TMapSvr.Net). The per-map/zone game server: listens for game clients on 5816 and
   # dials the world on 3816, completing the map↔world handshake. This is the service that makes the stack

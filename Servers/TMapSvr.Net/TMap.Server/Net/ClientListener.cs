@@ -20,6 +20,9 @@ public sealed class ClientListener
     /// <summary>When true, accept clients in plaintext (no cipher). Mirrors the <c>NoCrypt</c> option.</summary>
     public bool NoCrypt { get; set; }
 
+    /// <summary>See <see cref="ClientConnection.FirstPacketTimeout"/>.</summary>
+    public TimeSpan FirstPacketTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
     public int ConnectionCount => _connections.Count;
 
     public async Task ListenAsync(
@@ -59,7 +62,7 @@ public sealed class ClientListener
         Func<ClientConnection, ValueTask>? onDisconnected,
         CancellationToken token)
     {
-        var conn = new ClientConnection(socket, _logger);
+        var conn = new ClientConnection(socket, _logger) { FirstPacketTimeout = FirstPacketTimeout };
         conn.UseCrypt = !NoCrypt;
         _connections.TryAdd(conn, 0);
         _logger.LogDebug("Client connected: {Endpoint}", conn.RemoteEndPoint);

@@ -1,6 +1,7 @@
 #include "Stdafx.h"
 #include "TClientCustomCloak.h"
 #include "TClientWnd.h"
+#include "GameConfig.h"
 #include <urlmon.h>
 
 #pragma comment(lib, "urlmon.lib")
@@ -173,8 +174,13 @@ LPTEXTURESET CTClientCustomCloak::GetMantleTexture(
 		{
 			try
 			{
+				// The pictures come from config.ini [Settings] CloakURL (<CloakURL>/<id>.png); nothing is downloaded without it.
+				static const CString strBase = g_Config.GetString(_T("Settings"), _T("CloakURL"));
+				if( strBase.IsEmpty() )
+					return NULL;
+
 				CString strURL;
-				strURL.Format("http://90.180.197.162:81/cloaks/%d.png", wID);
+				strURL.Format("%s/%d.png", (LPCTSTR)strBase, wID);
 				CString strPath;
 				strPath.Format(".\\Data\\Cache\\%d", wID);
 #ifdef _WIN32
