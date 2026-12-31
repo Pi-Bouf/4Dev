@@ -575,7 +575,7 @@ public sealed partial class MapService
             {
                 // The C++ runs every save and load on one DB thread, so a quick relog reads what the logout wrote.
                 FlushItemDirect();
-                await EnqueueDbWrite(() => Task.CompletedTask).WaitAsync(PendingSaveTimeout);
+                await PendingDbWrites().WaitAsync(PendingSaveTimeout);
 
                 var row = await _gameDb.LoadCharAsync(s.CharId);
                 if (row is CharLoadRow c)

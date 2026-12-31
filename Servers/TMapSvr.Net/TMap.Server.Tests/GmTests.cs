@@ -119,7 +119,7 @@ public class GmTests
         Assert.Equal(("Bob", (ushort)42, Gm), (ask.ReadString(), ask.ReadUInt16(), ask.ReadUInt32()));
 
         await x.H.Service.DispatchWorldAsync(Gift(Bob, 4, 25));                                // CGT_MERIT
-        await Task.Delay(50);
+        await x.H.Service.PendingDbWrites();                                                  // the log is a queued write
         Assert.Equal(25u, x.B.PvpUseablePoint);
         Assert.Equal(0, new PacketReader(x.Cg.Last(Msg.CS_CMGIFT_ACK)!).ReadByte());
         Assert.Equal((12u, Bob, (ushort)42, Gm, (ushort)0), Assert.Single(x.Db.Logs));
@@ -138,6 +138,7 @@ public class GmTests
         await x.H.Service.DispatchWorldAsync(Gift(Bob, 5, 10, tool: 1));                     // from the admin tool: the world is told
         var r = new PacketReader(x.H.World.Last(Msg.MW_CMGIFTRESULT_ACK)!);
         Assert.Equal((0, (byte)1, Gm), (r.ReadByte(), r.ReadByte(), r.ReadUInt32()));
+        await x.H.Service.PendingDbWrites();                                                  // the log is a queued write
         Assert.Equal(0u, Assert.Single(x.Db.Logs).Gm);
     }
 
