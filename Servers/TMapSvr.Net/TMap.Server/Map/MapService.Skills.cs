@@ -71,8 +71,6 @@ public sealed partial class MapService
 
         if (s.State != EnterState.InGame || s.Char is null) return;
 
-        // This phase: only a player casting. Resolve the attacker player by id (C++ m_mapPLAYER lookup;
-        // must be an in-game main char). A missing attacker ⇒ silent return, exactly as the C++.
         // A monster caster: its HOST client sends this on the monster's behalf after CS_MONATTACK_ACK, and the
         // CS_SKILLUSE_ACK reply is what plays the monster's swing animation on every client.
         if (attackType == Monster.OtMon)
@@ -87,7 +85,11 @@ public sealed partial class MapService
             return;
         }
         if (attackType != OtPc) return;
-        if (_state.FindByChar(attackId) is not { State: EnterState.InGame, Char: { } ch } casterSession) return;
+        // A player casts only for itself. The C++ takes any player by dwAttackID, so a modified client could spend someone else's
+        // HP, MP and cooldowns (CS_LOOPSKILL_REQ and CS_FINISHSKILL_ACK have the same rule).
+        if (attackId != s.CharId)
+        { _log.LogWarning("SKILLUSE from char {Char}: caster {Attack} is not the sender; dropped.", s.CharId, attackId); return; }
+        var ch = s.Char;
 
         // ---- skill known? (pATTACK->FindTSkill(wSkillID)) ----
         var skill = LearnedSkill(ch, skillId);
@@ -130,7 +132,7 @@ public sealed partial class MapService
         uint mgMax = StatEngine.MaxMagicAp(ch, _templates);
         byte cp = isMagic ? StatEngine.CriticalMagicProb(ch, _templates) : StatEngine.CriticalPysProb(ch, _templates);
 
-        if (skill.Template is { } used) EraseBuffByAttack(casterSession, ch, used);   // C++ CSHandler.cpp:2971
+        if (skill.Template is { } used) EraseBuffByAttack(s, ch, used);   // C++ CSHandler.cpp:2971
         GuildSkillCast(ch, skillId, skill.Level);                                       // C++ CSHandler.cpp:2974: the guild's cooldown
 
         var ack = BuildCS_SKILLUSE_ACK(SkillUseResult.Success, attackId, attackType, skillId, actionId, actId, aniId,
@@ -139,7 +141,7 @@ public sealed partial class MapService
             ch.Country, ch.AidCountry, cp, posX, posY, posZ, targets);
 
         // ---- broadcast to the near players (GetNeerPlayer — includes the caster) ----
-        foreach (var p in _state.NearView(casterSession))
+        foreach (var p in _state.NearView(s))
         {
             p.Send(ack);
             if (needHp != 0 || needMp != 0) SendSkillCostHpMp(p, attackId, attackType, ch);

@@ -73,6 +73,18 @@ public class LoopSkillTests
     }
 
     [Fact]
+    public async Task ALoopInAnotherPlayersName_IsDropped()
+    {
+        var (h, _, ca, cb, ann) = await Setup(Tpl(Loop, useMp: 10));
+
+        await h.Service.DispatchClientAsync(h.State.FindByChar(2)!, LoopReq(Loop, (T1, true)));   // Bob sends Ann's id
+
+        Assert.Equal(100u, ann.Mp);
+        Assert.False(ca.Has(Msg.CS_LOOPSKILL_ACK));
+        Assert.False(cb.Has(Msg.CS_LOOPSKILL_ACK));
+    }
+
+    [Fact]
     public async Task TheNextLoop_WaitsForTheLoopDelay()
     {
         var (h, a, ca, _, _) = await Setup(Tpl(Loop, loopDelay: 3_000));
