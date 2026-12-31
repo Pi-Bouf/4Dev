@@ -78,8 +78,11 @@ internal sealed class FakePostStore : IPostStore
         return Task.FromResult(0);
     }
 
+    public bool FailGetItem;
+
     public Task PostGetItemAsync(uint charId, uint postId)
     {
+        if (FailGetItem) throw new TimeoutException();
         var m = Mails.Single(x => x.CharId == charId && x.Id == postId);
         m.Gold = m.Silver = m.Cooper = 0;
         m.Items.Clear();
@@ -268,6 +271,13 @@ public class PostTests
         Assert.NotNull(b.OpenPost);
         Assert.Single(b.OpenPost!.Items);
 
+        db.FailGetItem = true;                                         // the store cannot release it: nothing is given, the mail keeps it
+        await h.Service.DispatchClientAsync(s2, Id(Msg.CS_POSTGETITEM_REQ, id));
+        Assert.Equal(11, Result(c2, Msg.CS_POSTGETITEM_ACK));          // POST_INTERNAL
+        Assert.DoesNotContain(b.Invens[0].Items, i => i.TemplateId == Sword);
+        Assert.Equal(0, b.MoneyTotal);
+
+        db.FailGetItem = false;
         await h.Service.DispatchClientAsync(s2, Id(Msg.CS_POSTGETITEM_REQ, id));
         Assert.Equal(0, Result(c2, Msg.CS_POSTGETITEM_ACK));
         Assert.Contains(b.Invens[0].Items, i => i.TemplateId == Sword);

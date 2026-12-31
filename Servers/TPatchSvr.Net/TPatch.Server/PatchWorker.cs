@@ -9,8 +9,8 @@ using TPatch.Server.Net;
 
 namespace TPatch.Server;
 
-/// <summary>One unit of work for the batch task: a framed packet, or a disconnect (Packet null).</summary>
-internal readonly record struct BatchItem(PacketConnection Conn, byte[]? Packet);
+/// <summary>One unit of work for the batch task: a framed packet, a disconnect (Packet null), or the idle check (Conn null).</summary>
+internal readonly record struct BatchItem(PacketConnection? Conn, byte[]? Packet);
 
 /// <summary>
 /// Hosted service that boots the patch server: resolves the login endpoint (from TLoadService when a DB is
@@ -81,6 +81,10 @@ public sealed class PatchWorker : BackgroundService
         // Single batch task: all packet handling + session-map mutation happens here, in order.
         var batch = Channel.CreateUnbounded<BatchItem>(new UnboundedChannelOptions { SingleReader = true });
         var batchTask = RunBatchAsync(batch.Reader, service, stoppingToken);
+        var timerTask = RunIdleTimerAsync(batch.Writer, stoppingToken);
+
+        if (string.IsNullOrWhiteSpace(_opt.FtpUrl))
+            _log.LogWarning("Patch:FtpUrl is not set: no patch file is announced to the launchers.");
 
         var server = new PacketServer(_loggerFactory.CreateLogger<PacketServer>());
         await server.ListenAsync(
@@ -90,7 +94,7 @@ public sealed class PatchWorker : BackgroundService
             token: stoppingToken);
 
         batch.Writer.TryComplete();
-        try { await batchTask; } catch (OperationCanceledException) { }
+        try { await Task.WhenAll(batchTask, timerTask); } catch (OperationCanceledException) { }
     }
 
     private async Task RunBatchAsync(ChannelReader<BatchItem> reader, PatchService service, CancellationToken token)
@@ -99,10 +103,18 @@ public sealed class PatchWorker : BackgroundService
         {
             await foreach (var item in reader.ReadAllAsync(token))
             {
-                if (item.Packet is null) service.OnDisconnect(item.Conn);
+                if (item.Conn is null) service.CloseIdle();
+                else if (item.Packet is null) service.OnDisconnect(item.Conn);
                 else await service.DispatchAsync(item.Conn, item.Packet);
             }
         }
+        catch (OperationCanceledException) { }
+    }
+
+    private static async Task RunIdleTimerAsync(ChannelWriter<BatchItem> writer, CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+        try { while (await timer.WaitForNextTickAsync(token)) writer.TryWrite(default); }
         catch (OperationCanceledException) { }
     }
 

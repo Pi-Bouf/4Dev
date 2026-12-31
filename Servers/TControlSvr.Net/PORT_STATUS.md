@@ -20,7 +20,7 @@ sibling ports' "wired-but-disabled" philosophy.
   `TSERVER (bType<>6)` → services (keyed by `MAKESVRID`); `TEVENTCHART` → the event map; `TCASHSHOPITEMCHART`;
   `TLoadService(CTLSVR)` → own address.
 - [x] **Operator login / authority** — `CT_OPLOGIN` / `CT_STLOGIN` (via `TOPLogin`; dup-operator kick;
-  DB-less dev mode grants full authority), `CheckAuthority` (`CT_AUTHORITY_ACK` on denial), the topology
+  no database = no operator login; 10 wrong passwords lock address + name for 5 minutes), `CheckAuthority` (`CT_AUTHORITY_ACK` on denial), the topology
   list burst (`GROUPLIST`/`MACHINELIST`/`SVRTYPELIST`/`SERVICEAUTOSTART`).
 - [x] **Service monitor / control** — the 1 s tick (`CT_TIMER` → `CT_SERVICEMONITOR` poll, 60 s timeout
   detection + SMS, `CT_SERVICEDATA` push to managers), `CT_SERVICESTAT`, `CT_SERVICECONTROL` (via the

@@ -27,7 +27,7 @@ public class EndToEndLoginTests
         return port;
     }
 
-    private static LoginService BuildService()
+    private static LoginService BuildService(LoginThrottle? throttle = null)
     {
         // The dummy connection string is never used on the version-reject path.
         var global = new GlobalDatabase("Server=localhost;Database=none;Integrated Security=false;User ID=x;Password=x;TrustServerCertificate=True");
@@ -41,7 +41,38 @@ public class EndToEndLoginTests
             new AutoPassTwoFactorValidator(),
             new NoOpEmailSender(),
             validateChecksum: true,
-            NullLogger<LoginService>.Instance);
+            NullLogger<LoginService>.Instance,
+            throttle);
+    }
+
+    [Fact]
+    public async Task TooManyWrongPasswords_AnsweredWithReasonAndTimeLeft_BeforeTheDatabase()
+    {
+        var throttle = new LoginThrottle();
+        for (int i = 0; i < LoginThrottle.MaxFailures; i++) throttle.TryBegin("127.0.0.1", "tester", out _);
+        int port = FreeTcpPort();
+        var svc = BuildService(throttle);
+        var server = new PacketServer(NullLogger<PacketServer>.Instance);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var listen = server.ListenAsync(port, svc.DispatchAsync, svc.OnConnectedAsync, cts.Token);
+        using var client = await ConnectWithRetryAsync("127.0.0.1", port, cts.Token);
+
+        var w = new PacketWriter(Msg.CS_LOGIN_REQ);
+        w.WriteUInt16(Proto.ClientVersion);
+        w.WriteString("z3"); w.WriteString("pw"); w.WriteString("z1"); w.WriteString("z2"); w.WriteString("Tester");
+        w.WriteInt64(0); w.WriteInt64(Proto.ComputeLoginChecksum(Proto.ClientVersion));
+        client.Send(w);
+
+        var r = client.Receive(TimeSpan.FromSeconds(5));
+        Assert.Equal((byte)LoginResult.IpBlock, r.ReadByte());
+        for (int i = 0; i < 4; i++) Assert.Equal(0u, r.ReadUInt32());          // user, char, key, map address
+        r.ReadUInt16(); r.ReadByte(); r.ReadByte(); r.ReadUInt32(); r.ReadInt64(); r.ReadInt64();
+        Assert.Equal("Too many wrong passwords", r.ReadString());
+        Assert.Equal(300, r.ReadInt64());
+        Assert.Equal(0, r.ReadByte());
+
+        cts.Cancel();
+        try { await listen; } catch (OperationCanceledException) { }
     }
 
     [Fact]

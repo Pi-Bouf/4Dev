@@ -25,6 +25,21 @@ int (WINAPIV * __vsnprintf)(char *, size_t, const char*, va_list) = _vsnprintf;
 #endif
 class HwidManager;
 DWORD CTClientApp::m_dwAppTick = 0;
+
+// GetTickCount only moves every ~16 ms: above 60 FPS the game clock stood still for frames and then jumped.
+DWORD CTClientApp::GetPreciseTick()
+{
+	static LARGE_INTEGER vFREQ = {};
+
+	if(!vFREQ.QuadPart)
+		QueryPerformanceFrequency(&vFREQ);
+
+	LARGE_INTEGER vNOW;
+	QueryPerformanceCounter(&vNOW);
+
+	return DWORD(vNOW.QuadPart / vFREQ.QuadPart * 1000 + vNOW.QuadPart % vFREQ.QuadPart * 1000 / vFREQ.QuadPart);
+}
+
 CTime CTClientApp::m_dAppDate = CTime(0);
 CTime CTClientApp::m_dCurDate = CTime(0);
 
@@ -359,7 +374,7 @@ BOOL CTClientApp::InitInstance()
 
 	m_pTachyonWnd = new CTClientWnd();
 	m_pMainWnd = m_pTachyonWnd;
-	m_dwAppTick = GetTickCount();
+	m_dwAppTick = GetPreciseTick();
 
 	LoadStdProfileSettings();
 	CTachyonRes::StartPrefetch(
@@ -605,50 +620,6 @@ int CTClientApp::ExitInstance()
 		}
 	}
 
-	TRY
-	{
-		CStdioFile file;
-		if( file.Open( _T(".\\Data\\Event.loc"), CFile::modeRead|CFile::typeText) )
-		{
-			CString strCmd;
-			strCmd.Empty();
-
-			file.ReadString(strCmd);
-
-			strCmd.TrimRight();
-			strCmd.TrimLeft();
-
-#ifdef _WIN32
-			if(!strCmd.IsEmpty())
-			{
-				PROCESS_INFORMATION vPROCESS;
-				STARTUPINFO vSTART;
-
-				ZeroMemory( &vPROCESS, sizeof(PROCESS_INFORMATION)); 
-				ZeroMemory( &vSTART, sizeof(STARTUPINFO));
-
-				vSTART.cb = sizeof(STARTUPINFO);
-				vSTART.dwFlags = STARTF_USESHOWWINDOW;
-				vSTART.wShowWindow = SW_SHOWMAXIMIZED;
-
-				CreateProcess(
-					NULL,
-					(LPSTR) LPCTSTR(strCmd),
-					NULL,
-					NULL,
-					FALSE,
-					0, NULL,
-					NULL,
-					&vSTART,
-					&vPROCESS);
-			}
-#endif
-		}
-	}
-	CATCH_ALL(e)
-	{
-	}
-	END_CATCH_ALL
 #ifdef TEST_MODE
 #else
 	m_vModuleGuard.ClearModule();

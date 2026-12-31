@@ -5680,7 +5680,7 @@ CTClientSession *CTClientWnd::GetIdleSession()
 
 DWORD CTClientWnd::GetTClientTickCount()
 {
-	return GetTickCount() - CTClientApp::m_dwAppTick;
+	return CTClientApp::GetPreciseTick() - CTClientApp::m_dwAppTick;
 }
 
 void CTClientWnd::LoadingIMG()

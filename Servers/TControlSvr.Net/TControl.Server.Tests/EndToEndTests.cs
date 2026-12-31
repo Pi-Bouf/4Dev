@@ -38,14 +38,15 @@ public class EndToEndTests
         var worker = new ControlWorker(opt, NullLoggerFactory.Instance,
             new NoOpServiceController(NullLogger<NoOpServiceController>.Instance),
             new NoOpPlatformMonitor(),
-            new NoOpFileDeploy(NullLogger<NoOpFileDeploy>.Instance));
+            new NoOpFileDeploy(NullLogger<NoOpFileDeploy>.Instance),
+            new FakeOperators());
 
         await worker.StartAsync(CancellationToken.None);
         try
         {
             using var mgr = ConnectWithRetry(ctrlPort);
 
-            // Operator login (DB-less => authority ALL); expect ret == 0.
+            // Operator login (authority ALL); expect ret == 0.
             mgr.Send(new PacketWriter(Msg.CT_OPLOGIN_REQ).WriteString("op").WriteString("pw"));
             var loginAck = new PacketReader(mgr.ReceiveUntil(Msg.CT_OPLOGIN_ACK, Timeout));
             _ = loginAck.Id;

@@ -38,10 +38,10 @@ internal sealed class MapTestHarness
         return t;
     }
 
-    public MapTestHarness(TemplateStore? templates = null)
+    public MapTestHarness(TemplateStore? templates = null, GameDatabase? gameDb = null)
     {
         Options = new MapServerOptions { ServerId = 1, Channels = new byte[] { 1 } };
-        Service = new MapService(Options, State, World, gameDb: null,
+        Service = new MapService(Options, State, World, gameDb,
             templates ?? new TemplateStore(), NullLogger<MapService>.Instance);
     }
 

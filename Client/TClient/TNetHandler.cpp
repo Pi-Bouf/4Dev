@@ -43,7 +43,7 @@ int CTClientWnd::OnCS_LOGIN_ACK( CTachyonSession *pSession, CPacket *pPacket)
 		pIP[3] );
 
 	// Init EventSink.
-	CTClientApp::m_dwAppTick = GetTickCount();
+	CTClientApp::m_dwAppTick = CTClientApp::GetPreciseTick();
 	CTClientApp::m_dAppDate = CTime(dCurrentTime);
 	CTClientApp::m_dCurDate = CTClientApp::m_dAppDate;
 	//m_bResetTick = TRUE;

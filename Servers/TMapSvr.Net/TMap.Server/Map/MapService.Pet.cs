@@ -54,7 +54,7 @@ public sealed partial class MapService
                 if (_templates.Mounts.TryGetValue(row.PetId, out var tpl))
                     ch.Pets[row.PetId] = new Pet { PetId = row.PetId, Name = row.Name, EndTime = row.EndTime, Effect = row.Effect, Template = tpl };
         }
-        catch (Exception ex)
+        catch (Exception ex) when (IsMissingInBaseline(ex))
         {
             _log.LogWarning(ex, "Char {Char} pet load failed; continuing without pets.", ch.CharId);
         }

@@ -12152,7 +12152,7 @@ int CTClientGame::OnGM_GSKILL_RENEW_YES()
 
 
 	BYTE Action = GS_RENEW;
-	WORD wParam[] = { (WORD) m_dwCmdParam };
+	WORD wSkillID = (WORD) m_dwCmdParam;
 
 
 
@@ -12174,7 +12174,7 @@ int CTClientGame::OnGM_GSKILL_RENEW_YES()
 
 
 	if (m_pSESSION)
-		m_pSESSION->SendCS_GUILDSKILLACTION_REQ(Action, wParam);
+		m_pSESSION->SendCS_GUILDSKILLACTION_REQ(Action, wSkillID);
 
 
 

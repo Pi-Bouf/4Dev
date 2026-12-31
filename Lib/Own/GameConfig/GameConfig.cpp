@@ -312,6 +312,7 @@ static const TConfigDefaultStr s_DefaultStrs[] =
 	{ _T("Settings"), _T("GroupMonNamesNear"),  _T("20.0") },
 	{ _T("Settings"), _T("GroupMonNamesRatio"), _T("0.5")  },
 	{ _T("Settings"), _T("Font"),          _T("")      },
+	{ _T("Settings"), _T("CloakURL"),      _T("")      },  // web folder of the custom cloak pictures (<id>.png); empty = no download
 	{ _T("Settings"), _T("FontQuality"),   _T("ANTIALIASED_QUALITY") },
 	{ _T("Settings"), _T("TextRenderer"),  _T("GDI+")  },  // GDI+ or FontFiles (the Linux rasterizer)
 

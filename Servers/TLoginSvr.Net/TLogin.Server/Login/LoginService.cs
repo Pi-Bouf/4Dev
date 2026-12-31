@@ -23,6 +23,7 @@ public sealed class LoginService
     private readonly IReadOnlyList<VeteranRow> _veteran;
     private readonly bool _validateChecksum;
     private readonly ILogger<LoginService> _log;
+    private readonly LoginThrottle _throttle;
 
     // Distinct registered-user count per world, used only to mark a group FULL for new players
     // (mirrors CTLoginSvrModule::m_mapCurrentUser).
@@ -38,8 +39,10 @@ public sealed class LoginService
         ITwoFactorValidator twoFactor,
         IEmailSender email,
         bool validateChecksum,
-        ILogger<LoginService> log)
+        ILogger<LoginService> log,
+        LoginThrottle? throttle = null)
     {
+        _throttle = throttle ?? new LoginThrottle();
         _global = global;
         _groups = groups;
         _nation = nation;
@@ -133,6 +136,13 @@ public sealed class LoginService
             return;
         }
 
+        if (!_throttle.TryBegin(ip, st.UserName, out var retryAfter))
+        {
+            _log.LogWarning("Login '{User}' from {Ip}: too many wrong passwords, locked for {Seconds} s.", st.UserName, ip, (int)retryAfter.TotalSeconds);
+            SendLoginAck(conn, st, LoginResult.IpBlock, default, "Too many wrong passwords", retryAfter);
+            return;
+        }
+
         int ipCheck = await _global.CheckIpAsync(ip);
         if (ipCheck == (int)LoginResult.Block)
         {
@@ -158,6 +168,7 @@ public sealed class LoginService
         }
 
         var result = (LoginResult)login.Ret;
+        if (result != LoginResult.InvalidPasswd) _throttle.Clear(ip, st.UserName);
 
         // 2FA is wired but auto-passing: a Security result on a trusted device becomes Success.
         if (result == LoginResult.Security && _twoFactor.IsTrusted(st.UserName, hwid, st.MacAddress, ""))
@@ -187,7 +198,8 @@ public sealed class LoginService
         st.CreateCount = login.CreateCnt;
     }
 
-    private void SendLoginAck(PacketConnection conn, LoginSessionState st, LoginResult result, LoginRow? login)
+    private void SendLoginAck(PacketConnection conn, LoginSessionState st, LoginResult result, LoginRow? login,
+        string? blockReason = null, TimeSpan blockTime = default)
     {
         var w = new PacketWriter(Msg.CS_LOGIN_ACK);
         w.WriteByte((byte)result);
@@ -201,6 +213,12 @@ public sealed class LoginService
         w.WriteUInt32(login?.Premium ?? 0);
         w.WriteInt64(DateTimeOffset.UtcNow.ToUnixTimeSeconds()); // dCurTime (__time64_t)
         w.WriteInt64(st.CheckKey);                               // m_dlCheckKey
+        if (blockReason is not null)                             // LR_IPBLOCK: the client shows the reason and the time left
+        {
+            w.WriteString(blockReason);
+            w.WriteInt64((long)Math.Ceiling(blockTime.TotalMinutes) * 60);   // iDuration (s); the client shows whole minutes
+            w.WriteByte(0);                                      // bEternal
+        }
         conn.Send(w);
     }
 

@@ -70,7 +70,7 @@ public sealed partial class MapService
             ch.CompanionSlot = load.SummonedSlot;
             ch.Medals = load.Medals;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (IsMissingInBaseline(ex))
         {
             _log.LogWarning(ex, "Char {Char} companion load failed; continuing without companions.", ch.CharId);
         }

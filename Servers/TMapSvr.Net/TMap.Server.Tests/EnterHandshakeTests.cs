@@ -1,3 +1,4 @@
+using TMap.Data;
 using TMap.Protocol;
 using TMap.Server.Map;
 using Xunit;
@@ -19,6 +20,27 @@ public class EnterHandshakeTests
         Assert.Equal(Proto.MakeServerId(1, SvrType.Map), r.ReadUInt16());
         Assert.Equal((byte)1, r.ReadByte());   // channel count
         Assert.Equal((byte)1, r.ReadByte());   // channel id
+    }
+
+    /// <summary>A character that could not be read is not let in: played with defaults and saved, it would lose what it has.</summary>
+    [Fact]
+    public async Task Connect_WhenTheDatabaseFails_IsRefused()
+    {
+        var h = new MapTestHarness(gameDb: new GameDatabase("Server=127.0.0.1,1;Connect Timeout=1;ConnectRetryCount=0;Encrypt=False;User ID=x;Password=x"));
+        await h.Service.OnWorldConnectedAsync();
+        var client = new FakeClientChannel();
+        var s = new ClientSession(client);
+
+        await h.Service.DispatchClientAsync(s, MapTestHarness.ConnectReq(charId: 77, userId: 5, key: 9));
+
+        Assert.Equal((byte)ConnectResult.Internal, new PacketReader(client.Last(Msg.CS_CONNECT_ACK)!).ReadByte());
+        Assert.True(client.Closed);
+        Assert.Null(s.Char);
+        Assert.Null(h.State.FindByChar(77));
+        Assert.Null(h.World.Last(Msg.MW_ADDCHAR_ACK));
+
+        h.Service.OnClientDisconnect(s);
+        Assert.Null(h.World.Last(Msg.MW_CLOSECHAR_ACK));   // the world never knew it
     }
 
     [Fact]

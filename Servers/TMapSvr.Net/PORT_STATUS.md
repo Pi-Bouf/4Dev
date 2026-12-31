@@ -2,7 +2,7 @@
 
 C#/.NET 10 port of the C++/ATL `TMapSvr` (the per-map/zone game server), byte-exact on the wire and in the database with this
 repo's client and SQL baselines, built like `TLoginSvr.Net` / `TWorldSvr.Net` (`.slnx`, `Microsoft.Data.SqlClient`, Serilog
-worker host, one serialized batch task, DB-free test harness). **1,184 tests** (1,167 server, 9 protocol, 8 data — the DB
+worker host, one serialized batch task, DB-free test harness). **1,195 tests** (1,178 server, 9 protocol, 8 data — the DB
 tests log a skip unless `TMAP_TEST_GAME` points at a game database). Listens on **:5816** for clients and dials the world on
 **:3816**; runs in the repo's docker stack as `araz-mapsvr`, and the TBot scenarios (`../TBot/README.md`) check it live.
 
@@ -68,6 +68,10 @@ to respawn, is done — see the review section).
 - **Taming needs the tameable flag** (the OLD rule) — open question in `../OPEN_QUESTIONS.md`.
 - **Spawns with no delay are one-shot until a restart** (maps 3–17, 2200, 2201), as in the C++ — open question too.
 
+- **A quest pickup must belong to its quest** — `CS_ITEMBUY_REQ` with a quest id gives an item only for a routing quest of that
+  NPC, on its map, that the player can run and that asks for the item. The C++ gives any stocked item for free when the quest id
+  is unknown (`MapService.Npc.cs`).
+
 ### 4. Infrastructure (optional)
 
 - The UDP log sink (`CUdpSocket` / `CDebugSocket`): `LogIp` / `LogPort` are read but nothing is sent — Serilog covers logging.
@@ -109,8 +113,9 @@ to respawn, is done — see the review section).
   granted) → `client CS_CONREADY_REQ` → player goes live and exchanges `CS_ENTER_ACK` with neighbours.
 - [x] **Character resolution** — `GameDatabase.LoadCharAsync` loads the persistent appearance row from
   `TCHARTABLE` (`CTBLChar` subset), overlaid with world-provided name/map/position/guild/party from the
-  handshake packets. **Degrades DB-free**: with no reachable game DB the char is synthesized (neutral
-  newbie at the observed fresh spawn) so the whole flow still completes.
+  handshake packets. **Degrades DB-free**: with no game DB the char is synthesized (neutral
+  newbie at the observed fresh spawn) so the whole flow still completes. With one, a load that fails refuses the entry
+  (`CN_INTERNAL`): a character read in part would be saved back without the rest. The load waits for the saves already queued.
 - [x] **Movement / view** — `CS_MOVE_REQ`→`CS_MOVE_ACK` (incl. the `> 3.40` speed-hack kick),
   `CS_JUMP_REQ`→`CS_JUMP_ACK`, `CS_BLOCK_REQ`→`CS_BLOCK_ACK`, broadcast to neighbours; `CS_ENTER_ACK`
   (the full appearance/position/state block) and `CS_LEAVE_ACK` on entry/exit.
@@ -753,12 +758,11 @@ damage half that follows). C++ `OnCS_SKILLUSE_REQ` (CSHandler.cpp:2429).
 - [x] **Data** — `ItemTemplate.IsSell` (`m_bIsSell`), `TemplateStore.LevelMoney` (`TLEVELCHART.dwMoney`), the
   two NPC SQL loads, and `Npc.CanTalk` (`TCONTRY_*`/`SDT_TRANS_DISGUISE_*` value-exact). 12 tests
   (`NpcShopTests.cs`): neutral-talk ACK, hostile-country no-ack, buy-charges/adds, need-money, item-not-stocked,
-  unknown-npc, quest-free-buy, sell full/partial, not-sellable, equipped-ignored, `InitNpcs` stock resolution.
+  unknown-npc, quest pickups, sell full/partial, not-sellable, equipped-ignored, `InitNpcs` stock resolution.
 
 > **Deferred (documented):** the **quest engine** (`CheckQuest`/`FindQuestTemplate`/`CanRunQuest` + the
-> `CQuest` hierarchy + quest-node graph) — talk always returns questId 0, and a client-supplied nonzero
-> `dwQuestID` on buy resolves from shop stock and **skips payment**, faithful to the C++ path when no quest
-> chart matches (the latent free-buy closes once quests gate the item list). The NPC **discount**
+> `CQuest` hierarchy + quest-node graph) — talk always returned questId 0 (since ported; a nonzero
+> `dwQuestID` on buy is now a quest pickup, see What's left §3). The NPC **discount**
 > (`GetDiscountRate` — occupation/guild/hero data unported ⇒ rate 0), **`TNPC_PVPOINT`** PvP-point-currency
 > shops (`GetItemPvPrice`/`UsePvPoint`) + **BoW-mode** pricing (a gold NPC is assumed), the sell **price-up
 > buff** (`SDT_STATUS_PRICEUP`), the secure-code / player-store / deal(trade) / tournament guards, the item
@@ -1414,11 +1418,13 @@ holds references — inven+slot+count+price), looked up live on browse/buy. `Sto
   auto-close when the last offer sells out, refresh the buyer's list, `CS_STOREITEMBUY_ACK(SUCCESS)`.
 - [x] **Visibility** — `CS_ENTER_ACK` now carries the real `bStore` + store name (the layout already had the
   placeholders) so a late arrival sees an open store's icon.
+- [x] **The offer is the item itself** — a slot that no longer holds the offered item, unchanged and in number, sells nothing and
+  closes the store (a port safety). `CS_MOVEITEM_REQ` is refused while a store is open or a deal runs, as in the C++.
 - 10 tests (`StoreTests.cs`): open+broadcast, untradable-fails, over-owned-fails, close+broadcast, browse layout,
   the item+money buy, auto-close-on-last, partial-offer-leaves-remainder, not-enough-money, buyer-bag-full.
 
 > **Deferred (documented):** the account **secure-code** / riding / transform open guards + the movement-lock
-> while storing; the `TSTORE_SKILL` (804) "storing" buff (visual); the faction / free-trade-zone
+> (walking) while storing; the `TSTORE_SKILL` (804) "storing" buff (visual); the faction / free-trade-zone
 > (`GetWarCountry`) browse/buy gate; and the **credits** (PvP-point) alternate price path (a credits-priced offer
 > returns `NEEDMONEY`). A self-buy is rejected (a port safety — the C++ has none).
 

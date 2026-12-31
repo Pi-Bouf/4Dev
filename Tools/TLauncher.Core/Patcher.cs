@@ -35,8 +35,12 @@ public static class Patcher
             string baseUrl = m.FtpUrl.TrimEnd('/');
             string rel = (string.IsNullOrEmpty(f.Path) ? "" : f.Path.Trim('/') + "/") + f.Name;
             string url = $"{baseUrl}/{rel}";
-            string dest = Path.Combine(gameDir, f.Name);
             done++;
+            if (SafeDestination(gameDir, f.Name) is not { } dest)
+            {
+                log?.Report($"[{done}/{m.Files.Count}] REFUSED: '{f.Name}' is outside the game folder.");
+                continue;
+            }
             log?.Report($"[{done}/{m.Files.Count}] {f.Name} ← {url}");
             try
             {
@@ -68,6 +72,19 @@ public static class Patcher
             }
             catch (Exception ex) { log?.Report($"      FAILED: {ex.Message}"); }
         }
+    }
+
+    /// <summary>The full path of a manifest file, or null when its name would leave the game folder: the name comes from the patch
+    /// server, over plain HTTP. A ':' (drive letter, alternate stream) is never valid in a game file name.</summary>
+    public static string? SafeDestination(string gameDir, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Contains(':') || name.Contains('\0') || name[0] is '/' or '\\' || Path.IsPathRooted(name))
+            return null;
+        // '\' only separates on Windows, but a "..\" name is refused everywhere.
+        if (name.Split('/', '\\').Any(part => part.TrimEnd(' ', '.').Length == 0 && part.Length > 0)) return null;
+        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameDir)) + Path.DirectorySeparatorChar;
+        string full = Path.GetFullPath(Path.Combine(root, name));
+        return full.Length > root.Length && full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full : null;
     }
 
     /// <summary>

@@ -72,6 +72,26 @@ public class SkillUseTests
     }
 
     [Fact]
+    public async Task CastInAnotherPlayersName_IsDropped()
+    {
+        var victim = Caster(mp: 100);
+        var skill = Learn(victim, Tmpl(useMp: 30, useMpType: 2, reuseDelay: 60_000));
+        var (h, vs, vc) = await Enter(victim);
+        var (cheater, cc) = await h.EnterAsync(10, 2, 2, name: "Cheater", preSeeded: new Character { CharId = 10, Name = "Cheater", Class = 1, Race = 1, Hp = 200, Mp = 100 });
+        vc.Clear(); cc.Clear();
+
+        await h.Service.DispatchClientAsync(cheater, MapTestHarness.SkillUseReq(9, Sid));
+
+        Assert.Equal(100u, victim.Mp);
+        Assert.True(skill.CanUse(h.Service.NowMs));       // its cooldown is not armed either
+        Assert.False(vc.Has(Msg.CS_SKILLUSE_ACK));
+        Assert.False(cc.Has(Msg.CS_SKILLUSE_ACK));
+
+        await h.Service.DispatchClientAsync(vs, MapTestHarness.SkillUseReq(9, Sid));   // the owner still casts
+        Assert.Equal(70u, victim.Mp);
+    }
+
+    [Fact]
     public async Task Cast_ZeroCost_NoHpMpAck()
     {
         var ch = Caster(mp: 100);

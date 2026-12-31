@@ -31,12 +31,12 @@ public sealed partial class MapService
 
         if (s.State != EnterState.InGame || s.Char is not { } me) return;
 
-        // The caster: a player (C++ any main player by id, as CS_SKILLUSE), or one of the sender's summons.
+        // The caster: the sender (the C++ takes any main player by id, as CS_SKILLUSE), or one of its summons.
         Character? pc = null;
         RecallMon? summon = null;
-        ClientSession casterSession = s;
-        if (attackType == OtPc && _state.FindByChar(attackId) is { State: EnterState.InGame, IsMain: true, Char: { } c } cs)
-        { pc = c; casterSession = cs; }
+        if (attackType == OtPc && attackId != s.CharId)
+        { _log.LogWarning("LOOPSKILL from char {Char}: caster {Attack} is not the sender; dropped.", s.CharId, attackId); return; }
+        if (attackType == OtPc && s.IsMain) pc = me;
         else if (attackType is RecallMon.OtRecall or RecallMon.OtSelf && OwnSummon(s, me, attackType, attackId) is { InMap: true } m)
             summon = m;
         else return;
@@ -64,7 +64,7 @@ public sealed partial class MapService
         byte canSelect = attackType == RecallMon.OtRecall ? (summon!.Template?.CanSelect ?? 1) : (byte)1;
         var ack = BuildCS_LOOPSKILL_ACK(SkillUseResult.Success, attackId, attackType, skillId, skill.Level, p.AttackLevel, p.Level,
             p.PysMin, p.PysMax, p.MgMin, p.MgMax, canSelect, p.Country, p.AidCountry, p.Crit, x, y, z, targets);
-        var viewers = pc is not null ? _state.NearView(casterSession) : _state.PlayersAround(summon!);
+        var viewers = pc is not null ? _state.NearView(s) : _state.PlayersAround(summon!);
         foreach (var v in viewers)
         {
             v.Send(ack);

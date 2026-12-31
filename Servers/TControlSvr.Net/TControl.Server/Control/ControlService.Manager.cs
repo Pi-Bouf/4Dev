@@ -16,7 +16,7 @@ public sealed partial class ControlService
         string id = r.ReadString();
         string pw = r.ReadString();
 
-        int authority = await OpLoginAuthorityAsync(id, pw);
+        int authority = await OpLoginAuthorityAsync(mgr, id, pw);
         if (authority == 0)
         {
             mgr.Send(BuildOpLoginAck(1, 0, 0));
@@ -51,7 +51,7 @@ public sealed partial class ControlService
     {
         string id = r.ReadString();
         string pw = r.ReadString();
-        int authority = await OpLoginAuthorityAsync(id, pw);
+        int authority = await OpLoginAuthorityAsync(mgr, id, pw);
         if (authority == 0)
         {
             mgr.Send(new PacketWriter(Msg.CT_STLOGIN_ACK).WriteByte(1).WriteByte(0).ToArray());
@@ -64,14 +64,26 @@ public sealed partial class ControlService
         mgr.Send(new PacketWriter(Msg.CT_STLOGIN_ACK).WriteByte(0).WriteByte(mgr.Authority).ToArray());
     }
 
-    private async Task<int> OpLoginAuthorityAsync(string id, string pw)
+    /// <summary>The operator's authority, 0 = refused (wrong name or password, no database, or too many wrong tries).</summary>
+    private async Task<int> OpLoginAuthorityAsync(ManagerSession mgr, string id, string pw)
     {
-        if (_db is null)
+        string address = mgr.Conn.RemoteEndPoint?.Address.ToString() ?? "";
+        if (!_throttle.TryBegin(address, id, out var retryAfter))
         {
-            _log.LogWarning("No DB configured — granting operator '{Id}' full authority (DB-less dev mode).", id);
-            return (int)ManagerClass.All;
+            _log.LogWarning("Operator login '{Id}' from {Ip}: too many wrong passwords, locked for {Seconds} s.", id, address, (int)retryAfter.TotalSeconds);
+            return 0;
         }
-        try { return await _db.OpLoginAsync(id, pw, CancellationToken.None); }
+        try
+        {
+            int authority = await _authenticator.AuthenticateAsync(id, pw, CancellationToken.None);
+            if (authority is < (int)ManagerClass.All or > (int)ManagerClass.GmLevel3)
+            {
+                _log.LogWarning("Operator login '{Id}' from {Ip} refused.", id, address);
+                return 0;
+            }
+            _throttle.Clear(address, id);
+            return authority;
+        }
         catch (Exception ex) { _log.LogWarning(ex, "TOPLogin failed."); return 0; }
     }
 

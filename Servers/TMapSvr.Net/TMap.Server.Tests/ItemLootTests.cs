@@ -202,7 +202,7 @@ public class ItemLootTests
         var bag = ch.FindInven(0xFF)!;
         Assert.Single(bag.Items);                            // now in the taker's backpack
         Assert.Equal(DropId, bag.Items[0].TemplateId);
-        Assert.True(c.Has(Msg.CS_GETITEM_ACK));
+        Assert.Equal(DropId, new PacketReader(c.Last(Msg.CS_GETITEM_ACK)!).ReadUInt16());   // the item block without its slot
         Assert.Equal((byte)MonItemTakeResult.Success,
             new PacketReader(c.Last(Msg.CS_MONITEMTAKE_ACK)!).ReadByte());
     }

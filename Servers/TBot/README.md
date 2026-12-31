@@ -36,14 +36,14 @@ the same row the seed migration writes (`Database/migrations/001_seed_test_accou
 
 ```bash
 cd Servers/TBot
-dotnet run -- --Bot:LoginHost=192.168.1.37 --Bot:Account=test --Bot:Password=test123
+dotnet run -- --Bot:LoginHost=127.0.0.1 --Bot:Account=test --Bot:Password=test123
 # provision a fresh account first:
 dotnet run -- --Bot:CreateAccount=true --Bot:Account=bot1 --Bot:Password=pw123 \
               --Bot:GlobalConnectionString="Server=localhost,11433;Database=TGlobal_gsp;User ID=sa;Password=...;TrustServerCertificate=True;Encrypt=False"
 ```
 
 Prerequisites for a full run: a login server, **TWorldSvr**, and the **C++ TMapSvr** all running and
-routed (restore the `.bak` DBs and run `Database/run-migrations.sh` for a local LAN setup).
+routed (`docker compose up -d` creates the databases).
 
 ## Scenario: two bots, every feature
 

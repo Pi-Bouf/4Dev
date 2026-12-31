@@ -221,6 +221,9 @@ public sealed partial class MapService
         return done.Task;
     }
 
+    /// <summary>Completes once every write queued so far has run.</summary>
+    public Task PendingDbWrites() => EnqueueDbWrite(() => Task.CompletedTask);
+
     /// <summary>Persists a cabinet's open-state (<c>bUse</c>) via <c>TSaveCabinet</c>, fired off-thread on open.
     /// Gated like the other saves (main, DB-loaded); no-ops DB-free.</summary>
     private void PersistCabinetHeader(ClientSession s, Cabinet cab)
