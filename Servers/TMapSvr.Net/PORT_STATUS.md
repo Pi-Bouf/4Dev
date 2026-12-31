@@ -1,125 +1,81 @@
 ﻿# TMapSvr → TMapSvr.Net — Port Status
 
-C#/.NET 10 port of the C++/ATL `TMapSvr` (the per-map/zone game server). Byte-exact wire/DB compat with
-this repo's client + SQL baselines, mirroring the sibling `TLoginSvr.Net` / `TWorldSvr.Net` ports (same
-`.slnx` layout, `Microsoft.Data.SqlClient`, Serilog worker host, single serialized batch task, DB-free
-test harness). **456 tests passing** (xUnit, DB-free — 4 of them are `TMAP_TEST_GAME`-gated and assert
-nothing unless a live game DB is configured; they log the skip) · listens on **:5816** for clients,
-connects out to the world on **:3816**. Phases 1–13 were **audited against the C++** — the wire layouts, DB reads, grid math,
-the `OnMove` visibility diff, and the item/stat/combat formulas are byte/value-exact (see the audit notes under
-Phases 2, 3, 4, 5 and the consolidated "Audit (Phases 6–13)" note after Phase 13). **Phase 14** added
-`CS_SKILLUSE` — the attack-announce half (skill chart + caster MP/HP cost + reuse cooldown + power broadcast),
-closing the two-packet attack begun by the Phase-13 `CS_DEFEND` damage half. **Phases 15–18** filled out the
-combat/monster loop: **15** skill-data damage scaling (`TSKILLDATA`/`m_vData` → the `CS_DEFEND` roll +
-attack-type/long classification), **16** HP/MP regen (`Recover`), **17** loot/exp on death (attacker-scaled
-exp + level-up + money corpse), **18** monster idle roam (`CTAICmdRoam` → `CS_MONACTION_ACK`), and **19**
-monster aggro + chase (`CTAICmdChgMode`→BATTLE + `CTAICmdFollow`, leash drop-aggro), and **20**
-monster-attacks-player (`CTAICmdAttack` → melee AP−DP hit + player death), **21** player revival
-(`CS_REVIVAL` → reposition + HP/MP-by-type restore), and **22** item drop-loot (`TMONITEMCHART` → corpse
-items + `CS_MONITEMTAKE`). **Phase 23** added **NPC shops** — the NPC registry (`TNPCCHART`/`TNPCITEMCHART`)
-+ `CS_NPCTALK` (country-gated), `CS_ITEMBUY` (charge gold, add item) and `CS_ITEMSELL` (earn ¼, remove item).
-**Phase 24** added the **quest engine** core — the `CQuest` template graph + trigger index + `CheckQuest`
-hook + `m_mapQUEST` progress: accept (`CS_QUESTEXEC`) → objective advance on get-item/kill/talk
-(`CS_QUESTUPDATE`) → turn-in + reward (`CS_QUESTCOMPLETE`), for the foundational subtypes.
-**Phase 25** added **persistence** — the char record (`TSaveChar`) + quest progress (`TSaveQuest`/
-`TSaveQuestTerm`) are written back to SQL Server on a 30-min timer / disconnect / shutdown (the first `DM_*`
-save path). **Phase 26** extended it to **inventory** (`TSaveInven`/`TSaveItem` under the `TSaveItemData*` staging→live
-bracket) — items now persist alongside the char record, closing the money↔inventory relog desync. **Phase 27**
-added the **incremental item fast-path** (`TSaveItemDirect`): each item change persists per-tick, so a hard
-crash no longer loses up to 30 min of item state. All Phase 25/26/27 save procs are **live-DB round-trip
-verified** (rolled-back smoke tests against `araz-mssql`, which also corrected the Phase-26 bracket choice + a
-NULL-vs-`1900-01-01` expiry-sentinel bug). **Phase 28** added **combat quality** — `GetAtkHitType` (a
-level-scaled miss/normal/crit roll, both attack directions) + the **magic-damage branch** (magic AP vs monster
-`wMDP`) + the `FTYPE_PCD`/`MCD` crit-damage formulas. **Phase 29** made the quest engine live — the **DB
-quest-template load** (4 charts → 6261 templates, live-DB verified) + 5 more subtypes (DeleteItem / DropQuest /
-ChapterMsg / Routing / same-map Teleport). **Phase 30** added **quest-progress load-on-enter** (closing the
-Phase-25 save→no-reload hole) + the **enter-time `CS_QUESTLIST`** (the quest log on login).
-**Phase 31** added the **maintained-skill (buff/debuff) engine** — `CalcAbilityValue` now layers active buffs
-onto every stat getter (`base → items → buffs`), buffs apply via a buff-type `CS_DEFEND` (self/ally +
-monster debuff) and the `ForceMaintain` grant, expire on the per-tick `CheckMaintainSkill` sweep (new
-`CS_SKILLEND_ACK`), and are dropped on death — unblocking the Phase-29-deferred **quest DefendSkill** subtype.
-**Phase 32** added the **map switch/gate subsystem** — chart-driven per-(channel, map) switches + switch-driven
-gates placed in the grid (add/del on enter/move like monsters), the player toggle (`CS_SWITCHCHANGE_REQ` with
-lock + duration-cooldown gating), gate propagation (`GT_MULTISWITCH` = all-switches-match), the `dwDuration`
-auto-revert, and the `TT_RUNSWITCH`/`TT_RUNGATE` quest triggers + `QCT_SWITCH` condition — unblocking the
-Phase-29-deferred **quest Switch** subtype.
-**Phase 33** added **quest-driven monster spawn** — the time-limited-spawn engine (`AddTimelimitedMon`/
-`DelMonSpawn` on top of the Phase-12 spawn model) — unblocking three more Phase-29-deferred subtypes:
-**SpawnMon** (`QTT_SPAWNID` add / `QTT_SPAWNID_DEL` remove), **DieMon** (force-kill a spawn — credited or
-`SE_QUESTDEL`-silent), and **DropItem** (attach an owner-locked item to a killed monster's corpse).
-**Phase 34** added the last quest-spawn subtype, **Regen** — killing a monster mints a one-shot dynamic
-replacement of another kind at the death spot (`RegenDynamicMonster` → `AddTimelimitedMon`), linked so the
-original's respawn force-removes the temp (`m_wRegenDelSpawn`); the `SE_DYNAMIC` spawn never re-arms and its
-reserved id is recycled. The monster-spawn subtype family (SpawnMon/DieMon/DropItem/Regen) is now complete;
-the remaining deferred subtypes are **Craft**/**GiveSkill**/**SendPost** (self-completion / skill-learn / mail).
-**Phase 35** added the **cure/dispel** layer completing the buff engine — a cure skill (`SDT_CURE` rows) cast on
-self/an ally via `CS_DEFEND` strips positive/negative maintains (`SCT_POSREMOVE`/`SCT_NEGREMOVE`) and instant-heals
-HP/MP (`SCT_HP`/`SCT_MP`, with the 0-15% over-heal roll).
-**Phase 36** added the **skill-learn** path (`CTObjBase::UpdateSkill` — add-only grant + `CS_SKILLBUY_ACK`),
-completing the quest **GiveSkill** subtype (`CQuestGiveSkill` — learn the `QTT_SKILLID` term's skill, class-mask
-gated, recurse children only when newly learned); the remaining deferred subtypes are now just **Craft**/**SendPost**.
-**Phase 37** added the **player cabinet** (item warehouse) — up to 3 per-character cabinets × 16 items:
-open (per-id gold cost) / list / item-list / put-in (tradable-gated, merge-then-one-new-slot) / take-out
-(whole-stack, per-id fee), loaded on enter and persisted incrementally as `STORAGE_CABINET` item rows.
-**Phase 38** added the map-side **party gameplay** — a party-member kill makes the party the monster's keeper
-(`OWNER_PARTY`), its **exp splits** among the near party members (size-bonus × level-weighted share × level-gap
-scale), and its corpse is **lootable by any member** (PT_FREE), broadcasting the loot to near members. Party
-membership stays world-authoritative (management relays deferred).
-**Phase 39** added player-to-player **deal (trade)** — a same-map two-party state machine (ASK → accept → offer
-→ two-phase confirm → atomic item+money swap), with a full guard (offers re-validated + both bags fit) before any
-mutation so a full bag aborts cleanly.
-**Phase 40** added the personal **store** (player vendor) — open a listing over own bag items at prices, nearby
-players browse + buy (money buyer→seller, item copied to the buyer, offer + seller stack decremented, auto-close
-when sold out); the store flag rides `CS_ENTER_ACK` for late-joiner visibility.
-**Phase 41** ported the **shield-block roll** (`GetShieldDP`/`GetShieldMDP`) — the defender-side block roll inside
-`CalcDamage`: an equipped shield rolls `ABILITY_SDR` and, on success, adds its `ABILITY_SDP` to defence
-(additive reduction, 5/7 floor holds) and flags `HT_BLOCK`; wired live into the monster→player PC-defender path.
-**Phase 42** completed **`CalcDamage`** — the exec-aware per-data-row damage dispatch: a skill's `SDT_ABILITY`
-rows resolve by attr (physical/magic → AP band + DP) then exec — `MTYPE_DAMAGE` (30, HP), `MTYPE_MDAMAGE` (88,
-MP), `MTYPE_HP`/`MTYPE_MP` (direct heal/drain) — accumulating the net HP/MP change + the per-exec `CS_DEFEND_ACK`
-damage map (full roll, `OnDamage` floors/clamps); plus `MTYPE_HI`/`MI` **lifedrain** (→ `MW_GETBLOOD_ACK`).
-**Phase 43** finished the combat-core vitals family — the direct HP/MP **transfer &amp; swap** execs on the
-self/ally `CS_DEFEND` path: `SCT_HPTRANS`/`SCT_MPTRANS` (add HP/MP from the attacker's transferred amount) and
-`SDT_STATUS_HPMPCHANGE` (swap HP↔MP) / `SDT_STATUS_HPTOMP` (sacrifice half HP into MP).
-**Phase 44** replaced the Phase-19 last-hitter targeting with the real **aggro table** (`m_mapAggro`): hate is
-skill-driven (`max(1, GetAggro)`, warrior ×1.5, accumulate, floor 0), keyed `(objId&lt;&lt;32)|objType`, and the
-monster holds the **highest-cumulative-aggro** target with a **10% sticky-target hysteresis** (`SetAggro`);
-on the target leaving (gone / past the leash) it **re-picks the next in-view hostile survivor** before giving
-up (`LeaveAggro`), and every retarget broadcasts **`CS_MONHOST_ACK`** (TRUE to the new host) — the C++
-`ChgHost` action. The same-country reject + `MT_GOHOME`-aggro-immunity are ported; the `dwAggro` magnitude
-column, the `MT_GOHOME` walk-back, and call-for-help / low-HP flee (gated by unloaded chart flags) are deferred.
-**Phase 45** added **host acquisition (aggro-on-sight)** — the C++ `CTAICmdSetHost` scan: an idle **aggressive**
-monster picks the nearest recently-moved (`< 3000 ms`) host-eligible (`CanHost`) player in its 3×3 view and
-enters battle onto them, folding the C++ wake→`ChgHost`→`ChgMode` chain into the Phase-44 retarget. The
-"aggressive" gate (`Monster.Aggressive`) is sourced from the DB `TAICHART` AI-script table in C++ (not a
-monster-chart flag); Phase 45 shipped it defaulting off because that table was unloaded. **Phase 46** loads
-`TAICHART`/`TAICMDCHART`/`TAICONCHART` and ports the whole event machine on top of them — the 14 triggers, the
-15 command opcodes with their state gates and `AN_*` guards, `AT_AICOMPLETE` chaining, the delayed-command
-scheduler with the `m_dwHostKEY` epoch (local, replacing the C++ world round trip), and the `bLoop` re-arm — so
-`Aggressive` is now **derived** per monster from the script's `AT_ENTERLB` engagement chain, and scripted monsters run their
-real chart behaviour instead of the built-in roam/chase sweep (which stays as the no-script fallback).
-**Phase 7** added the `CS_MOVEITEM` item-manipulation handler (move/swap/split/merge/
-drop + equip/unequip with live stat recompute + the `CS_EQUIP_ACK` appearance broadcast); **Phase 8** added
-`CS_ITEMUSE` for HP/MP potions (heal + clamp + consume + the `CS_HPMP_ACK` bar broadcast).
-**Phase 4** added the item/magic **template charts** (template `RefineMax`, computed `GetMagicValue`).
-**Phase 5** added the `CTObjBase` **stat/vitals core** — the derived primary stats and computed
-`GetMaxHP`/`GetMaxMP`, so the MaxHP/MaxMP the `CHARINFO`/`ENTER` packets carry are now real, not synthesized.
-**Phase 6** completed the stat sheet — **AP/DP + attack-speed/crit/charge** and the **`CS_CHARSTATINFO`** packet.
+C#/.NET 10 port of the C++/ATL `TMapSvr` (the per-map/zone game server), byte-exact on the wire and in the database with this
+repo's client and SQL baselines, built like `TLoginSvr.Net` / `TWorldSvr.Net` (`.slnx`, `Microsoft.Data.SqlClient`, Serilog
+worker host, one serialized batch task, DB-free test harness). **1,184 tests** (1,167 server, 9 protocol, 8 data — the DB
+tests log a skip unless `TMAP_TEST_GAME` points at a game database). Listens on **:5816** for clients and dials the world on
+**:3816**; runs in the repo's docker stack as `araz-mapsvr`, and the TBot scenarios (`../TBot/README.md`) check it live.
 
-**Phase 1** delivered the enter + movement/chat vertical slice. **Phase 2** added character data
-completeness — the player's **inventory, equipped gear, skills, and hotkeys** are now loaded from the DB
-and serialized into `CS_CHARINFO_ACK` and `CS_ENTER_ACK` (byte-exact `CTItem::WrapPacketClient`).
-**Phase 3** added the **`CTCell` spatial grid** — visibility is now the real 64-unit 3×3 cell block with
-proper enter/leave-on-move, replacing the Phase-1 whole-map broadcast.
+**State (December 2026).** Every handler the C++ 5.0 map server enables outside its BoW/BR builds is ported (the roadmap
+near the end is closed). What is left is behaviour *inside* handlers — mostly the monster AI. The reference is C++ 5.0 only:
+features that exist only in OLD/OLDER SOURCES are not ported.
 
-> **Scale note (read this first).** `TMapSvr` is by far the largest server in the cluster: **~54,000 lines**
-> across its four handler/sender files alone (`CSHandler.cpp` 21k, `SSHandler.cpp` 20k, `CSSender.cpp` 7k,
-> `SSSender.cpp` 5.5k), **305 client handlers**, **325 server handlers**, and **250 DB queries** — plus the
-> deep combat/stat/skill/monster-AI/quest engines in `TObjBase`/`TMonster`/`TMap`/`Quest*`. A byte-complete
-> port is a multi-phase effort, exactly as `TWorldSvr.Net` was built up over its "Phases 1–4". **This is
-> Phase 1: the foundation + the client-enter vertical slice that actually runs** — a client connects,
-> completes the full map↔world handshake, spawns, and moves/jumps/chats with other players in view, all
-> degrading DB-free. The large remaining surface is enumerated as a roadmap at the bottom, honestly marked.
+How to read this file:
+- **[What's left](#-whats-left)** (just below) — the to-do list, kept current. Start here.
+- **[Monster AI review](#monster-ai-review-december-2026--batches-m1m4)** — the M1 record and the C++ AI bugs not to copy.
+- **Phases 1–46** and **Done after Phase 46** — the history of the port. Their "Deferred" notes were true when written;
+  most were closed by later work (each `MapService.*.cs` header names its C++ sources and what it still leaves out).
+  Whatever is still open is listed in What's left.
+- Questions only a player of the original can settle: [`../OPEN_QUESTIONS.md`](../OPEN_QUESTIONS.md).
+
+---
+
+## 🚧 What's left
+
+### 1. Monster AI — batches M2, M3, M4 (the main remaining work, in that order)
+
+Found by the December 2026 line-by-line review of `TAICmd*`, `TMonsterAI`, `TMonster`, `TMonSpawn`, `TRecallMon` (M1, death
+to respawn, is done — see the review section).
+
+- **M2 — monster combat.**
+  - Monster skills are resolved as plain physical melee: no magic, no skill multipliers, no debuffs; heals and buffs a
+    monster casts are dropped.
+  - A monster always opens with its first skill: no choice by range or reuse time, `CS_MONSETSKILL_ACK` is never sent,
+    and `wMinRange` / `wMaxRange` / `wPrevActiveID` / `wTriggerID` are not loaded.
+  - `CheckAttack` ignores stun, root, sleep, blind and fear, and silence (`CanSilenceAttack`) isn't checked.
+  - The AI queue runs once a second (the C++ to the millisecond).
+- **M3 — groups.**
+  - Essential and leader monsters never spawn; `wGroup` (one live member, the regen moving around the group, the
+    Regen's `m_lpvGroup` redirect) and `wPartyID` are not loaded.
+  - `bRoamType` (roam types, fixed monsters: the `m_bRoamType == 4` gate) and `TSPAWNPATHCHART` (patrol paths) are not
+    loaded.
+  - No follower movement or pack aggro (`SetEventToFollower`), no call for help (`AT_HELP` never raised, `Getaway`'s
+    `m_bCall` helper search, `bCall` / `wKind` unloaded), no taunt or lure (`SDT_CHANGETARGET`, `SDT_LEAD`).
+  - `bIsSelf` is loaded but not copied to spawned monsters.
+- **M4 — smaller.**
+  - Hunt quests key on the chart id instead of `wKind`.
+  - Death transformation (`wTransSkillID`).
+  - The name colour (`GetColor`) is always sent as 0 — monsters (`CS_ADDMON_ACK`), companions, the fort list — so the
+    keeper's colour change never shows.
+  - Party loot: the chief and order modes, and the money split.
+  - The occupied zone's country on respawn (`m_wLocalID`).
+  - Summon skill-use checks.
+  - A released war spawn despawns its live monsters (the C++ `AT_DEAD` only takes its corpses).
+
+### 2. Smaller gaps outside the AI
+
+- **Stop-recover debuffs** — `HaveStopRecover` is always false, so a skill with `SDT_STATUS_STOPRECOVER` does not stop the
+  target's HP/MP regen (`MapService.Recover.cs`; C++ `TObjBase.cpp:4088`).
+- **Auto skills** — an equipped skill firing on a hit (`CheckAutoSKILL`), with the mirror-type one, and the magic mirror on a
+  summon's hit (`MapService.MiscLeftovers.cs`).
+- **Random-switch gates** — the `GT_SELECTSWITCH` random pick (`MapService.Switch.cs`).
+- **Channel change** — `CS_CHGCHANNEL_REQ` is a logged no-op (the C++ answers `CS_CHGCHANNEL_ACK` and teleports through the
+  world); it only matters once the map runs more than one channel.
+
+### 3. Kept as is on purpose
+
+- **5.0's three-copy Evocate** (`MW_MONTEMPTEVO`) — the old self-cast is kept by choice (`MapService.Tame.cs`).
+- **Taming needs the tameable flag** (the OLD rule) — open question in `../OPEN_QUESTIONS.md`.
+- **Spawns with no delay are one-shot until a restart** (maps 3–17, 2200, 2201), as in the C++ — open question too.
+
+### 4. Infrastructure (optional)
+
+- The UDP log sink (`CUdpSocket` / `CDebugSocket`): `LogIp` / `LogPort` are read but nothing is sent — Serilog covers logging.
+- `CTMiniDump` crash dumps — not needed in .NET (`dotnet-dump` covers it).
+
+### 5. Tests still missing
+
+- TBot scenarios not written yet are listed in `../TBot/README.md`; monster combat (M2) and groups (M3) will need their own.
 
 ---
 
@@ -1716,6 +1672,10 @@ leader/cluster branch); and `Leave`'s item-routing / inven-lock stall, simplifie
 empty". A synchronous-depth cap (16) guards a cyclic chart, which the C++ avoids only by virtue of its world
 round trip.
 
+> **Status (December 2026):** the Leave stall is done (M1, the real inven-lock and lottery-draw rules), the Lottery
+> command is done (S5), the others are in What's left — skills and `CheckAttack` in M2, the roam type, `m_bIsSelf`,
+> `m_bCall` and the group redirect in M3.
+
 ### What the live data changed
 
 Reading the real `TGame_gsp` (47 `TAICHART` / 18 `TAICMDCHART` / 6 `TAICONCHART` rows → **2 scripts**;
@@ -1792,9 +1752,8 @@ The phase write-ups above stop at Phase 46; what followed is recorded in the com
 ## ✅ The roadmap is done
 
 Found by diffing the C++ `ON_RECEIVE` table (621 handlers enabled outside the BoW/BR builds) against the .NET dispatch
-(October 2026). Every batch is done (S7g closed the list); what remains on purpose:
-- **5.0's three-copy Evocate** (`MW_MONTEMPTEVO`) — the old self-cast is kept by choice (MapService.Tame.cs).
-- **Auto skills** (an equipped skill firing on a hit, with the mirror-type one) and the **mirror for a summon's hit**.
+(October 2026). Every batch is done (S7g closed the list); the few handler-level leftovers (the three-copy Evocate kept
+by choice, auto skills, the mirror for a summon's hit) are in What's left.
 
 Not needed here:
 - **`DM_*`** — the C++ queues its database calls through its own `DM_*` messages; the .NET handlers call the database
@@ -1806,8 +1765,7 @@ Not needed here:
   `CS_CASHBOWRESPAWN` / `CS_EXCHANGEBOWBP` / `CS_BOWRANKING` / `CS_LEAVEBATTLEFIELD`.
 
 ### Infrastructure
-- `CUdpSocket` / `CDebugSocket` UDP log-sink integration (LogIp/LogPort), `CTTextLinker` clickable
-  in-chat links, `CTMiniDump` crash handling.
+- The UDP log sink and crash dumps: see What's left. `CTTextLinker` (item links in auction and guild mails) is done.
 - ~~Local-stack wiring~~ — **done**: `mapsvr` is now a service in the repo-root `docker-compose.yml`
   (5816, dialing `worldsvr:3816`, gated on the migration job), so `docker compose up` brings the map up
   with the rest of the cluster instead of leaving the world with no peer. The DB-gated `TMap.Data.Tests`
@@ -1864,19 +1822,7 @@ C++ trees. Open questions for players are in [`../OPEN_QUESTIONS.md`](../OPEN_QU
   the C++ 1 ms delay, so no lootable corpse, and runs even on a suspended spawn — the port tested the monster's own
   quest flag instead); and a spawn with no delay gets one roll at boot like the C++ (644 rare dungeon spawns were
   retried every second, so always there). Tests +4.
-- **M2 — monster combat (to do).** Monster skills are resolved as plain physical melee (no magic, skill multipliers or
-  debuffs; heals and buffs on monsters dropped); a monster always opens with its first skill (no range / reuse choice,
-  `CS_MONSETSKILL_ACK` never sent, `wMinRange`/`wMaxRange`/`wPrevActiveID`/`wTriggerID` unloaded); `CheckAttack` ignores
-  stun, root, sleep, blind and fear, and silence (`CanSilenceAttack`) isn't checked; the AI queue runs once a second
-  (the C++ to the millisecond).
-- **M3 — groups (to do).** Essential and leader monsters never spawn; `wGroup` (one live member, regen moves around the
-  group), `wPartyID`, `bRoamType` (roam types, fixed monsters), `TSPAWNPATHCHART` (patrol paths), `bCall` / `wKind`
-  are unloaded; no follower movement or pack aggro (`SetEventToFollower`), no call for help (`AT_HELP` never raised),
-  no taunt / lure (`SDT_CHANGETARGET`, `SDT_LEAD`); `bIsSelf` is loaded but not copied to spawned monsters.
-- **M4 — smaller (to do).** Hunt quests key on the chart id instead of `wKind`; death transformation (`wTransSkillID`);
-  the keeper's colour change; party loot chief / order modes and the money split; the occupied zone's country on
-  respawn; summon skill-use checks; a released war spawn despawns its live monsters (the C++ `AT_DEAD` only takes
-  its corpses).
+- **M2, M3, M4 — to do:** the detailed list is in [What's left](#-whats-left).
 - **C++ bugs not to copy:** negative aggro stored into a DWORD (`SetAggro`), `Recover` dropping the damage owner's id,
   Regen crashing or stalling on missing chart rows, a failed boot roll never retried on a spawn with a delay
   (`Initialize` drops the Regen's result: 348 rare monsters lost until a restart), 5.0's dead roam check (`TAICmdRoam.cpp:52`); and the aid-country
