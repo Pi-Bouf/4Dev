@@ -72,7 +72,7 @@ public static partial class Scenarios
     private const byte RuneSlot = 42;
     private const long RuneDlId = 900_000_003;
     private const string PalName = "TBotPal";
-    private const ushort RitualSkill = 623, RitualMon = 21100, IceRainSkill = 424, IceRainMon = 20001, SummonAttack = 700;
+    private const ushort RitualSkill = 623, RitualMon = 21100, IceRainSkill = 424, IceRainMon = 20001, IceRainHit = 426, SummonAttack = 700;
     // Skill learning: the skill window's trainer (TDEF_SKILL_NPC) and a ranger skill the bot holds at level 0 (learnable at
     // 4, 1 point; level 2 needs character level 4 + 16 = 20, the bot is 19). Price = TLEVELCHART(4).dwMoney 211 × fPrice 1.0275.
     private const ushort SkillNpc = 22047, SandSkill = 209, SandPrice = 216, BotSkillPoints = 200;
@@ -696,6 +696,10 @@ public static partial class Scenarios
     /// <summary>A player's skill as the client does it: the cast, tried again while it is on cooldown, then its hit. The map refuses
     /// a hit without its cast. A cast refused for good still sends the hit, for the checks that nothing lands.</summary>
     private static void Strike(Bot a, ushort skill, float x, float z, params (uint Id, byte Type)[] targets)
+        => StrikeWith(a, a.CharId, 1, skill, x, z, targets);
+
+    /// <summary><see cref="Strike"/> by the player (type 1) or its summon (type 7).</summary>
+    private static void StrikeWith(Bot a, uint attacker, byte attackerType, ushort skill, float x, float z, params (uint Id, byte Type)[] targets)
     {
         const byte speedyUse = 6;
         for (var until = DateTime.UtcNow.AddSeconds(70); DateTime.UtcNow < until; Thread.Sleep(100))
@@ -703,15 +707,19 @@ public static partial class Scenarios
             a.Discard(CS_SKILLUSE_ACK);
             a.Send(Req(CS_SKILLUSE_REQ, w =>
             {
-                w.WriteUInt32(a.CharId); w.WriteByte(1); w.WriteByte(1); w.WriteUInt16(0); w.WriteUInt16(skill); w.WriteByte(0);
+                w.WriteUInt32(attacker); w.WriteByte(attackerType); w.WriteByte(1); w.WriteUInt16(0); w.WriteUInt16(skill); w.WriteByte(0);
                 w.WriteUInt32(0); w.WriteUInt32(0); w.WriteFloat(x); w.WriteFloat(a.Spawn.Y); w.WriteFloat(z);
                 w.WriteByte((byte)targets.Length);
                 foreach (var (id, t) in targets) { w.WriteUInt32(id); w.WriteByte(t); w.WriteByte(1); }
             }));
             byte result = 0xFF;
-            if (a.TryWait(CS_SKILLUSE_ACK, r => { result = r.ReadByte(); return r.ReadUInt32() == a.CharId; }) is null || result != speedyUse) break;
+            if (a.TryWait(CS_SKILLUSE_ACK, r => { result = r.ReadByte(); return r.ReadUInt32() == attacker; }) is null || result != speedyUse)
+            {
+                if (result != 0) Console.WriteLine($"  cast of skill {skill} by {attackerType}:{attacker} refused (result {result})");
+                break;
+            }
         }
-        a.Send(FinishSkill(a, a.CharId, 1, skill, x, z, targets));
+        a.Send(FinishSkill(a, attacker, attackerType, skill, x, z, targets));
     }
 
     private static (byte Ret, byte Level, uint Points) ReadSkillBuy(PacketReader p) => Read(p, r =>
@@ -803,7 +811,7 @@ public static partial class Scenarios
         if (monRaw is not null)
         {
             uint monId = BitConverter.ToUInt32(monRaw, PacketHeader.Size);
-            a.Send(FinishSkill(a, ritual.MonId, 7, SummonAttack, a.Spawn.X, a.Spawn.Z, (monId, 2)));
+            StrikeWith(a, ritual.MonId, 7, SummonAttack, a.Spawn.X, a.Spawn.Z, (monId, 2));
             var hit = a.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == ritual.MonId);
             Check("summons: the summon's hit lands on a monster (owner is the host)", hit is not null && Read(hit, r =>
             {
@@ -828,8 +836,17 @@ public static partial class Scenarios
             r.ReadUInt32(); r.ReadByte(); uint max = r.ReadUInt32(), hp = r.ReadUInt32(); r.ReadUInt32(); r.ReadUInt32();
             return hp < max;
         }), Describe(bar));
+        // Hits it did not announce do nothing. The first round uses up what the casts above still allow.
+        void HitsOnly() { for (int i = 0; i < 5; i++) a.Send(FinishSkill(a, ritual.MonId, 7, SummonAttack, a.Spawn.X, a.Spawn.Z, (b.CharId, 1))); }
+        HitsOnly();
+        Thread.Sleep(1000);
         b.Discard(CS_DEFEND_ACK);
-        a.Send(FinishSkill(a, ritual.MonId, 7, SummonAttack, a.Spawn.X, a.Spawn.Z, (b.CharId, 1)));
+        HitsOnly();
+        var free = b.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == ritual.MonId && r.ReadUInt32() == b.CharId, 2000);
+        Check("summons: the summon's hits without their cast do not land", free is null, Describe(free));
+
+        b.Discard(CS_DEFEND_ACK);
+        StrikeWith(a, ritual.MonId, 7, SummonAttack, a.Spawn.X, a.Spawn.Z, (b.CharId, 1));
         var back = b.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == ritual.MonId && r.ReadUInt32() == b.CharId);
         Check("summons: the summon's hit lands on a player (PvP)", back is not null, Describe(back));
         Thread.Sleep(300);
@@ -864,6 +881,21 @@ public static partial class Scenarios
             Describe(selfA));
         Check("summons: the other player sees the placed object", selfB is not null, Describe(selfB));
         if (selfA is null) return;
+
+        // It hits at its skill's pace (one a second), never announced; a burst of hits gets no more than the few saved up.
+        int Pulses(int n, int everyMs)
+        {
+            Thread.Sleep(500);
+            b.Discard(CS_DEFEND_ACK);
+            for (int i = 0; i < n; i++) { a.Send(FinishSkill(a, obj.id, 11, IceRainHit, a.Spawn.X, a.Spawn.Z, (b.CharId, 1))); Thread.Sleep(everyMs); }
+            Thread.Sleep(1000);
+            int landed = 0;
+            while (b.TryWait(CS_DEFEND_ACK, r => r.ReadUInt32() == obj.id && r.ReadUInt32() == b.CharId, 200) is not null) landed++;
+            return landed;
+        }
+        int paced = Pulses(4, 1000), burst = Pulses(30, 0);
+        Check("summons: the placed object hits once a second", paced == 4, $"{paced} of 4 hits");
+        Check("summons: … and a burst of its hits is held back", burst <= 6, $"{burst} of 30 hits");
 
         a.Send(Req(CS_DELRECALLMON_REQ, w => { w.WriteUInt32(obj.id); w.WriteByte(11); }));
         var del = b.TryWait(CS_DELSELFOBJ_ACK);

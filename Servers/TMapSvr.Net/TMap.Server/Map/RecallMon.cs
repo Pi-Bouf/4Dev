@@ -81,6 +81,9 @@ public sealed class RecallMon
     public List<Skill> Skills { get; } = new();
     public List<MaintainSkill> MaintainSkills { get; } = new();
 
+    /// <summary>The hits it may still make (MapService.PaidCasts.cs).</summary>
+    public PaidHits Paid { get; } = new();
+
     public uint CellKey { get; set; }
     public bool InMap { get; set; }
 

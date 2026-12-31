@@ -16,9 +16,8 @@ namespace TMap.Server.Map;
 /// (on the summon itself when its template is selectable, else on the owner).</para>
 ///
 /// <para>Faithful, flagged: a summon's magic crit takes no gear bonus (the C++ reads the summon's own gear, which is
-/// always empty). Hits on players and on others' summons: MapService.SummonPvP.cs. <b>Not ported:</b> summon buffs, the owner's passive skills, and the
-/// fireball mine's self-destruct (only on the classic <c>CS_DEFEND_REQ</c> path in the C++, which this client does not
-/// use for summons).</para>
+/// always empty). Hits on players and on others' summons: MapService.SummonPvP.cs. <b>Not ported:</b> summon buffs and the owner's
+/// passive skills.</para>
 /// </summary>
 public sealed partial class MapService
 {
@@ -114,6 +113,7 @@ public sealed partial class MapService
 
         skill.UseSkill(NowMs, m.Attr?.AtkSpeed ?? 0, 100);             // CTMonster::GetAtkSpeed = attr dwAtkSpeed
         if (needHp != 0 || needMp != 0) { m.Hp -= needHp; m.Mp -= needMp; }
+        PayCast(m.Paid, skillId, targets);                            // its hits may come (MapService.PaidCasts.cs)
 
         var p = SummonPower(m, skill.Template, ch);
         byte canSelect = type == RecallMon.OtRecall ? (m.Template?.CanSelect ?? 1) : (byte)1;
@@ -159,14 +159,15 @@ public sealed partial class MapService
             {
                 if (_state.FindByChar(targetId) is not { State: EnterState.InGame, Char: { } tch } ts
                     || tch.CharId == ch.CharId || ts.Channel != s.Channel || tch.MapId != ch.MapId || !CanDuel(tch, ch)) continue;
-                if (!tpl.IsNegative) continue;
+                if (!tpl.IsNegative || !TakeSummonHit(s, m, tpl.Id, targetId, targetType)) continue;
                 HitPlayer(s, ch, ch.CharId, id, type, tpl, level, tpl.Id, canSelect, ts, tch, 0, 0,
                     x, y, z, tch.PosX, tch.PosY, tch.PosZ, power, fake);
                 continue;
             }
             if (targetType is RecallMon.OtRecall or RecallMon.OtSelf)
             {
-                if (SummonInReach(ch, s, targetType, targetId) is { } pet && tpl.IsNegative)
+                if (SummonInReach(ch, s, targetType, targetId) is { } pet && tpl.IsNegative
+                    && TakeSummonHit(s, m, tpl.Id, targetId, targetType))
                     HitSummon(ch, power, id, type, ch.CharId, tpl, level, tpl.Id, canSelect, pet, 0, 0, fake,
                         x, y, z, pet.PosX, pet.PosY, pet.PosZ);
                 continue;
@@ -174,9 +175,20 @@ public sealed partial class MapService
             if (targetType != Monster.OtMon) continue;
             if (_state.FindMonster(targetId) is not { Hp: > 0 } mon) continue;
             if (tpl.IsNegative && mon.Country != TcontryN && (attackCountry == TcontryB || attackCountry == mon.Country)) continue;
+            if (!TakeSummonHit(s, m, tpl.Id, targetId, targetType)) continue;
             HitMonster(ch, power, id, type, ch.CharId, tpl, level, canSelect, mon, 0, 0, tpl.Id,
                 forceMiss: fake, triple, x, y, z, mon.PosX, mon.PosY, mon.PosZ);
+            if (m.RecallType == TrecallMine) { ExplodeMine(ch, m); return; }
         }
+    }
+
+    /// <summary>A mine goes off once (C++ <c>OnCS_DEFEND_REQ</c>, CSHandler.cpp:1768). Its skill has no cooldown, so without
+    /// this it could be cast and hit in a loop.</summary>
+    private void ExplodeMine(Character owner, RecallMon mine)
+    {
+        SummonOnDie(mine);
+        mine.DeleteAsked = true;                                      // no more hits while the world removes it
+        SendMW_RECALLMONDEL_ACK(owner.CharId, _state.FindByChar(owner.CharId)?.Key ?? 0, mine.Id);
     }
 
     /// <summary>C++ <c>SendCS_HPMP_ACK</c> for a summon (its own id and type).</summary>

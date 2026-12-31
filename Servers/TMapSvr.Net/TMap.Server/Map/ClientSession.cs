@@ -68,10 +68,8 @@ public sealed class ClientSession
     /// Maintained by <see cref="MapGrid"/> so membership never desyncs from position.</summary>
     public uint CellKey { get; set; }
 
-    /// <summary>The skills this player paid for whose hits may still come, its effects' ticks per target, and how many hits
-    /// were refused (MapService.PaidCasts.cs).</summary>
-    public List<PaidCast> PaidCasts { get; } = new();
-    public Dictionary<(ushort Skill, byte Type, uint Id), (int Left, uint Since, uint Until)> Ticks { get; } = new();
+    /// <summary>The hits this player may still make, and how many were refused (MapService.PaidCasts.cs).</summary>
+    public PaidHits Paid { get; } = new();
     public uint RefusedHits { get; set; }
 
     public void Send(PacketWriter w) => Conn.Send(w);

@@ -51,7 +51,7 @@ public class SmallRequestsTests
         }
         var (h, a, _, _, _) = await Two(t, ch);
         h.Service.NowMs = 6_000;                                  // 4 100 left on each: within Sword's 5 000 kind delay
-        h.Service.PayCast(a, Sword, System.Array.Empty<(uint, byte)>());   // the cast being cancelled
+        h.Service.PayCast(a.Paid, Sword, System.Array.Empty<(uint, byte)>());   // the cast being cancelled
 
         await h.Service.DispatchClientAsync(a, Req(Msg.CS_CANCELSKILL_REQ, w => { w.WriteByte(1); w.WriteUInt32(1); w.WriteUInt16(Sword); }));
 

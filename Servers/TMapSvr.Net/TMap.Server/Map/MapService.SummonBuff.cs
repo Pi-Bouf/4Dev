@@ -40,7 +40,7 @@ public sealed partial class MapService
         {
             case OtPc:
                 if (targetId != reporter.CharId) return;                  // FindTarget(pPlayer, OT_PC, id): the reporter
-                if (tpl.IsPositive && tpl.IsMaintainType())
+                if (tpl.IsPositive && tpl.IsMaintainType() && TakeSummonHit(s, atk, skillId, targetId, targetType))
                 {
                     var snap = SummonSnapshot(atk, attackType, host, tpl, canSelect, atkX, atkY, atkZ);
                     if (ApplyMaintainToPlayer(s, reporter, tpl, level, remainTick, snap, NowMs) is { } m)
@@ -56,7 +56,7 @@ public sealed partial class MapService
             {
                 IReadOnlyDictionary<uint, RecallMon> mine = targetType == RecallMon.OtSelf ? reporter.SelfObjs : reporter.Recalls;
                 if (!mine.TryGetValue(targetId, out var target) || !target.InMap) return;
-                if (tpl.IsPositive && tpl.IsMaintainType())
+                if (tpl.IsPositive && tpl.IsMaintainType() && TakeSummonHit(s, atk, skillId, targetId, targetType))
                 {
                     var snap = SummonSnapshot(atk, attackType, host, tpl, canSelect, atkX, atkY, atkZ);
                     if (ApplyMaintainToSummon(target, tpl, level, remainTick, snap) is { } m)
@@ -74,9 +74,11 @@ public sealed partial class MapService
                 if (_state.FindMonster(targetId) is not { Hp: > 0 } mon) return;
                 byte attackCountry = GetAttackCountry(atk.Country, atk.AidCountry);
                 if (tpl.IsNegative && mon.Country != TcontryN && (attackCountry == TcontryB || attackCountry == mon.Country)) return;
+                if (reporter != host || !TakeSummonHit(s, atk, skillId, targetId, targetType)) return;   // only its owner's client reports these (CheckDEFMSG)
                 bool triple = attackType == RecallMon.OtRecall && atk.RecallType == TrecallAutoAi;
                 HitMonster(host, HitPower(atk, tpl, host), attackId, attackType, host.CharId, tpl, level, canSelect, mon,
                     0, 0, tpl.Id, forceMiss: false, triple, atkX, atkY, atkZ, defX, defY, defZ);
+                if (atk.RecallType == TrecallMine) ExplodeMine(host, atk);
                 break;
             }
         }

@@ -244,8 +244,8 @@ public class PaidCastTests
     {
         var (h, s, _, _) = await Setup();
         await Cast(h, s, Hit, MonA);
-        Assert.Single(s.PaidCasts);
+        Assert.Single(s.Paid.Casts);
         h.State.LeaveWorld(s);
-        Assert.Empty(s.PaidCasts);
+        Assert.Empty(s.Paid.Casts);
     }
 }
