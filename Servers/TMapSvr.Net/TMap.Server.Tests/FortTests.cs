@@ -72,7 +72,7 @@ public class FortTests
 
     private static async Task Kill(MapTestHarness h, ClientSession s, Monster mon)
     {
-        for (int i = 0; i < 20 && mon.Hp > 0; i++) await h.Service.DispatchClientAsync(s, MapTestHarness.DefendReq(s.CharId, mon.Id));
+        for (int i = 0; i < 20 && mon.Hp > 0; i++) await h.Service.HitAsync(s, MapTestHarness.DefendReq(s.CharId, mon.Id));
     }
 
     private static (byte Type, ushort Id, byte Country, uint Guild, byte Cur) OccupyAck(MapTestHarness h)
@@ -121,7 +121,7 @@ public class FortTests
         await Kill(h, a, Live(h, GateL)!);
         var boss = Live(h, Boss)!;
 
-        await h.Service.DispatchClientAsync(b, MapTestHarness.DefendReq(b.CharId, boss.Id));
+        await h.Service.HitAsync(b, MapTestHarness.DefendReq(b.CharId, boss.Id));
         await Kill(h, a, boss);
 
         Assert.Equal(((byte)1, Fort, C, 77u, D), OccupyAck(h));
@@ -196,7 +196,7 @@ public class FortTests
         await h.Service.DispatchWorldAsync(LocalEnable(1));
 
         for (int i = 0; i < 5 && b.Char.Hp > 0; i++)
-            await h.Service.DispatchClientAsync(a, MapTestHarness.DefendReq(a.CharId, b.CharId, attackType: 1, targetType: 1));
+            await h.Service.HitAsync(a, MapTestHarness.DefendReq(a.CharId, b.CharId, attackType: 1, targetType: 1));
 
         var r = new PacketReader(ca.Last(Msg.CS_PVPPOINT_ACK)!);
         Assert.Equal((14u, 14u), (r.ReadUInt32(), r.ReadUInt32()));        // 100% of 14, no death-penalty cut

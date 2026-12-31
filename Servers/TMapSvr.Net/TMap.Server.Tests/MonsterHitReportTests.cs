@@ -147,7 +147,7 @@ public class MonsterHitReportTests
     {
         var (h, s, c, _, mon) = await Setup();
 
-        await h.Service.DispatchClientAsync(s, MapTestHarness.DefendReq(mon.Id, 1, attackType: 2, targetType: 1,
+        await h.Service.HitAsync(s, MapTestHarness.DefendReq(mon.Id, 1, attackType: 2, targetType: 1,
             skillId: MapTestHarness.MonsterMelee, actId: 0x11, aniId: 0x22));
 
         // CS_DEFEND_ACK: attackId(4) targetId(4) attackType(1) targetType(1) hostId(4) hostType(1) actId(4) aniId(4)

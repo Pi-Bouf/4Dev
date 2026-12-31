@@ -166,7 +166,7 @@ public class RecoverTests
         h.Service.NowMs = 1000;
         c.Clear();
 
-        await h.Service.DispatchClientAsync(s, MapTestHarness.DefendReq(1, 0x20003)); // damages + battle
+        await h.Service.HitAsync(s, MapTestHarness.DefendReq(1, 0x20003)); // damages + battle
         Assert.Equal((byte)1, mob.Mode);      // monster entered battle on being hit
         uint hurt = mob.Hp;
         Assert.True(hurt < 100);

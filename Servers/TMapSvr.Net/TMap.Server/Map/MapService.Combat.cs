@@ -101,6 +101,7 @@ public sealed partial class MapService
         if ((_templates.Skill(skillId)?.IsNegative ?? true) && CheckPeaceZone(ch)) return;
         // Arena fighters and outsiders can't hit each other (C++ CSHandler.cpp:1541; MapService.Arena.cs).
         if (targetType == OtPc && _state.FindByChar(targetId)?.Char is { } tc && ArenaApart(ch, tc)) return;
+        if (!TakeHit(s, ch, attackId, skillId, targetId, targetType)) return;      // no hit without its cast (MapService.PaidCasts.cs)
 
         PlayerHitsTarget(s, ch, hostId, attackId, attackType, targetId, targetType, actId, aniId, attackerLevel,
             transHp, transMp, canSelect, skillId, skillLevel, atkX, atkY, atkZ, defX, defY, defZ);

@@ -33,10 +33,10 @@ namespace TMap.Server.Map;
 ///
 /// <para><b>Deliberate hardening:</b> the C++ resolves an <c>OT_PC</c> attacker by <c>dwAttackID</c> from the
 /// global player map, so any client could name any other player as the attacker. Here the attacker must be the
-/// sender, the same rule the port's <c>CS_DEFEND_REQ</c> already applies.</para>
+/// sender, the same rule the port's <c>CS_DEFEND_REQ</c> already applies. And each hit must go with a cast the attacker
+/// paid for (MapService.PaidCasts.cs), where the C++ only logs.</para>
 ///
-/// <para><b>Deferred</b> (subsystems or columns this port does not carry): the <c>m_vUsedSkill</c> anti-cheat
-/// ledger (it is populated by <c>CS_SKILLUSE</c>, and for ordinary skills a miss only logs), the charge-time and
+/// <para><b>Deferred</b> (subsystems or columns this port does not carry): the charge-time and
 /// <c>m_bRunFromServer</c> / <c>m_bCheckAttacker</c> / <c>m_wTargetActiveID</c> checks (columns not loaded),
 /// guild skills (the guild-skill subsystem is not ported), the peace-zone and local-battle gates, and the
 /// <c>SDT_STATUS_LINK</c> self-maintain tail. Random skills and the 229/128/3604 special cases: see the loop below.</para>
@@ -130,6 +130,8 @@ public sealed partial class MapService
             {
                 continue;
             }
+
+            if (!TakeHit(s, ch, attackId, skillId, targetId, targetType)) continue;
 
             // C++ RandTransSkill / RandBuffSkill: a random skill lands as one of its run, picked for each target.
             var cast = fixedCast;

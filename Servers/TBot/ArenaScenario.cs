@@ -94,7 +94,7 @@ public static partial class Scenarios
 
         // Before the battle: a peace zone.
         a.Discard(CS_DEFEND_ACK);
-        a.Send(FinishSkill(a, a.CharId, 1, BasicMelee, a.Spawn.X, a.Spawn.Z, (c.CharId, 1)));
+        Strike(a, BasicMelee, a.Spawn.X, a.Spawn.Z, (c.CharId, 1));
         var early = a.TryWait(CS_DEFEND_ACK, r => { r.ReadUInt32(); return r.ReadUInt32() == c.CharId; }, 1500);
         Check("arena: no hit lands before the battle (a peace zone)", early is null, Describe(early));
 
@@ -108,8 +108,8 @@ public static partial class Scenarios
             PacketReader? died = null;
             for (int i = 0; i < 600 && died is null; i++)
             {
-                a.Send(FinishSkill(a, a.CharId, 1, BasicMelee, a.Spawn.X, a.Spawn.Z, (target.CharId, 1)));
-                b.Send(FinishSkill(b, b.CharId, 1, BasicMelee, b.Spawn.X, b.Spawn.Z, (target.CharId, 1)));
+                Strike(a, BasicMelee, a.Spawn.X, a.Spawn.Z, (target.CharId, 1));
+                Strike(b, BasicMelee, b.Spawn.X, b.Spawn.Z, (target.CharId, 1));
                 died = a.TryWait(CS_DIE_ACK, r => r.ReadUInt32() == target.CharId, 60);
             }
             Check($"arena: {(target == c ? "C" : "D")} is brought down", died is not null, "still standing");

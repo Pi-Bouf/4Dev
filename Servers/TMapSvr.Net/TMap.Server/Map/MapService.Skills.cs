@@ -118,6 +118,7 @@ public sealed partial class MapService
         // ---- arm the cooldown (SkillUse), then deduct the caster's own HP/MP ----
         SkillUse(ch, skill, NowMs);
         if (needHp != 0 || needMp != 0) { ch.Hp -= needHp; ch.Mp -= needMp; }
+        PayCast(s, skillId, targets);                                                    // its hits may come (MapService.PaidCasts.cs)
 
         // Casting an offensive skill enters battle (C++ CSHandler.cpp:2918) — suppresses HP regen (Phase 16).
         if (skill.Template?.IsNegative ?? true) ch.EnterBattle(NowMs, RecoverInit);
