@@ -201,7 +201,7 @@ public static partial class Scenarios
                 && LootList(after).Items.All(i => i.Item2 != LotteryLoot), Describe(after));
             var started = DateTime.UtcNow;
             if (drops == 1) b.Send(Req(CS_MONITEMLOTTERY_REQ, w => { w.WriteByte(0); w.WriteUInt32(mon); w.WriteUInt16(LotteryLoot); }));
-            var gotIt = a.TryWait(CS_GETITEM_ACK, r => MiniItemWithSlot(r) == LotteryLoot, drops == 1 ? 5000 : 25000);
+            var gotIt = a.TryWait(CS_GETITEM_ACK, r => r.ReadUInt16() == LotteryLoot, drops == 1 ? 5000 : 25000);
             double secs = (DateTime.UtcNow - started).TotalSeconds;
             Check(drops == 1 ? "loot lottery (1st): B says no, A gets it at once (CS_GETITEM_ACK)"
                     : "loot lottery (2nd): B says nothing, the corpse's AI draws after 15 s and A gets it",
@@ -217,5 +217,4 @@ public static partial class Scenarios
         Thread.Sleep(500);
     }
 
-    private static ushort MiniItemWithSlot(PacketReader r) { r.ReadByte(); return r.ReadUInt16(); }
 }

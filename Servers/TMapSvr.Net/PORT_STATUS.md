@@ -2,7 +2,7 @@
 
 C#/.NET 10 port of the C++/ATL `TMapSvr` (the per-map/zone game server), byte-exact on the wire and in the database with this
 repo's client and SQL baselines, built like `TLoginSvr.Net` / `TWorldSvr.Net` (`.slnx`, `Microsoft.Data.SqlClient`, Serilog
-worker host, one serialized batch task, DB-free test harness). **1,184 tests** (1,167 server, 9 protocol, 8 data — the DB
+worker host, one serialized batch task, DB-free test harness). **1,195 tests** (1,178 server, 9 protocol, 8 data — the DB
 tests log a skip unless `TMAP_TEST_GAME` points at a game database). Listens on **:5816** for clients and dials the world on
 **:3816**; runs in the repo's docker stack as `araz-mapsvr`, and the TBot scenarios (`../TBot/README.md`) check it live.
 

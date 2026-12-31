@@ -85,7 +85,7 @@ public static partial class Scenarios
                     a.Discard(CS_GETITEM_ACK);
                     a.Send(Req(CS_MONITEMTAKE_REQ, w => { w.WriteUInt32(mon); w.WriteByte(items[0].Slot); w.WriteByte(0xFF); w.WriteByte(0xFF); }));
                     var got = a.TryWait(CS_GETITEM_ACK);
-                    if (got is not null && Read(got, r => DropItem(r).Id) == items[0].Id) taken = items[0].Id;
+                    if (got is not null && Read(got, r => r.ReadUInt16()) == items[0].Id) taken = items[0].Id;
                     Check("drops: A takes a dropped item (CS_GETITEM_ACK)", taken != 0, Describe(got));
                 }
                 a.Send(Req(CS_MONITEMLIST_REQ, w => { w.WriteByte(0); w.WriteUInt32(mon); }));
