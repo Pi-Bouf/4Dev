@@ -57,8 +57,8 @@ public sealed partial class MapService
         // pSkill->Use(SDELAY_LOOP, tick, GetAtkSpeed, GetAtkSpeedRate) — the speed of the player who sent it, as the C++.
         byte speedApply = tpl.SpeedApply;
         skill.UseLoop(NowMs, StatEngine.AtkSpeed(me, speedApply, _templates), StatEngine.AtkSpeedRate(me, speedApply, _templates));
-        if (pc is not null) { pc.Hp -= needHp; pc.Mp -= needMp; PayCast(s, skillId, targets); }
-        else { summon!.Hp -= needHp; summon.Mp -= needMp; }
+        if (pc is not null) { pc.Hp -= needHp; pc.Mp -= needMp; PayCast(s.Paid, skillId, targets); }
+        else { summon!.Hp -= needHp; summon.Mp -= needMp; PayCast(summon.Paid, skillId, targets); }
 
         var p = pc is not null ? AttackerPower.Of(pc, _templates, tpl) : SummonPower(summon!, tpl, me);
         byte canSelect = attackType == RecallMon.OtRecall ? (summon!.Template?.CanSelect ?? 1) : (byte)1;
