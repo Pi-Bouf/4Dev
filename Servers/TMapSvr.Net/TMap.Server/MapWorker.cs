@@ -1,4 +1,4 @@
-using System.Threading.Channels;
+﻿using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TMap.Data;
@@ -96,6 +96,7 @@ public sealed class MapWorker : BackgroundService
         var state = new MapState();
         var worldLink = new WorldLink(_opt.WorldIp, _opt.WorldPort, _loggerFactory.CreateLogger<WorldLink>());
         var service = new MapService(_opt, state, worldLink, gameDb, templates, _loggerFactory.CreateLogger<MapService>());
+        service.UseRealAiClock();    // the monster AI runs to the millisecond, as the C++ m_dwTick (drained by the AI timer)
         service.InitMonsterSpawns(); // build the SE_DEFAULT spawn points (empty when the charts aren't loaded)
         service.InitNpcs();          // build the NPC registry + shop stock (empty when the charts aren't loaded)
         service.InitTerritories();   // the forts, castles, missions and sky garden (MapService.Territory.cs)
@@ -109,6 +110,7 @@ public sealed class MapWorker : BackgroundService
         var batch = Channel.CreateUnbounded<BatchItem>(new UnboundedChannelOptions { SingleReader = true });
         var batchTask = RunBatchAsync(batch.Reader, service, stoppingToken);
         var timerTask = RunTimerAsync(batch.Writer, stoppingToken);
+        var aiTimerTask = RunAiTimerAsync(batch.Writer, stoppingToken);
 
         // --- outbound world link ---
         var worldTask = worldLink.RunAsync(
@@ -126,7 +128,7 @@ public sealed class MapWorker : BackgroundService
             onDisconnected: conn => { batch.Writer.TryWrite(BatchItem.ClientDisconnected(conn)); return ValueTask.CompletedTask; },
             token: stoppingToken);
 
-        await Task.WhenAll(listenTask, worldTask, timerTask);
+        await Task.WhenAll(listenTask, worldTask, timerTask, aiTimerTask);
         batch.Writer.TryComplete();
         await batchTask;
         await service.SaveAllCharDataAsync(); // final flush on shutdown (C++ SaveAllCharData); no-op DB-free
@@ -142,6 +144,7 @@ public sealed class MapWorker : BackgroundService
                 switch (item.Kind)
                 {
                     case BatchKind.Tick: await service.OnTimerAsync(); break;
+                    case BatchKind.AiTick: service.RunAiTick(); break;
                     case BatchKind.ClientPacket:
                         if (item.Client!.State is Map.ClientSession cs) await service.DispatchClientAsync(cs, item.Packet!);
                         break;
@@ -162,6 +165,19 @@ public sealed class MapWorker : BackgroundService
         }
     }
 
+    /// <summary>The monster AI's own timer: every 50 ms the due AI commands run (the C++ times them to the
+    /// millisecond; a monster's swing and its skill reuse would otherwise round up to the next second).</summary>
+    private static async Task RunAiTimerAsync(ChannelWriter<BatchItem> writer, CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(50));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token))
+                writer.TryWrite(BatchItem.AiTimer());
+        }
+        catch (OperationCanceledException) { /* shutting down */ }
+    }
+
     private static async Task RunTimerAsync(ChannelWriter<BatchItem> writer, CancellationToken token)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
@@ -174,12 +190,13 @@ public sealed class MapWorker : BackgroundService
     }
 }
 
-internal enum BatchKind { Tick, ClientPacket, ClientDisconnected, WorldConnected, WorldPacket, WorldDisconnected }
+internal enum BatchKind { Tick, AiTick, ClientPacket, ClientDisconnected, WorldConnected, WorldPacket, WorldDisconnected }
 
 /// <summary>A single unit of serialized work on the batch task.</summary>
 internal readonly record struct BatchItem(BatchKind Kind, ClientConnection? Client, byte[]? Packet)
 {
     public static BatchItem Timer() => new(BatchKind.Tick, null, null);
+    public static BatchItem AiTimer() => new(BatchKind.AiTick, null, null);
     public static BatchItem ClientPacket(ClientConnection c, byte[] p) => new(BatchKind.ClientPacket, c, p);
     public static BatchItem ClientDisconnected(ClientConnection c) => new(BatchKind.ClientDisconnected, c, null);
     public static BatchItem WorldConnected() => new(BatchKind.WorldConnected, null, null);

@@ -1,4 +1,4 @@
-using TMap.Data;
+﻿using TMap.Data;
 using TMap.Protocol;
 
 namespace TMap.Server.Map;
@@ -23,6 +23,8 @@ public sealed partial class MapService
     /// (C++ <c>CTMap::EnterMAP(monster)</c> → <c>CTCell::EnterMonster</c>, <c>bNewMember = TRUE</c>).</summary>
     public void SpawnMonster(Monster m)
     {
+        // C++ CTAICmdRegen (TAICmdRegen.cpp:87): the monster's skills, from its chart (unless already given).
+        if (m.Skills.Count == 0 && _templates.MonsterTemplates.TryGetValue(m.ChartId, out var tpl)) InitMonsterSkills(m, tpl);
         _state.AddMonster(m);
         foreach (var p in _state.PlayersAround(m)) SendCS_ADDMON_ACK(p, m, newMember: true);
 

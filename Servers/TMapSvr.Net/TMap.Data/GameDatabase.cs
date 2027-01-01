@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using Microsoft.Data.SqlClient;
 using TMap.Protocol;
 
@@ -204,7 +204,7 @@ public sealed partial class GameDatabase
     // (multi-machine topology); this single-server port loads all rows and buckets them by (channel, map).
     private const string MonsterChartSql =
         @"SELECT wID, bLevel, wMonAttr, wExp, bMoneyProb, dwMinMoney, dwMaxMoney, bItemProb, bDropCount, bAIType, wSkill1, wSkill2, wSkill3, wSkill4, wChaseRange,
-                 bRecallType, wSummonAttr, bClass, bRace, bIsSelf, bCanSelect, bCanAttack, bTame, bRemove FROM TMONSTERCHART";
+                 bRecallType, wSummonAttr, bClass, bRace, bIsSelf, bCanSelect, bCanAttack, bTame, bRemove, fSize FROM TMONSTERCHART";
     private const string MountChartSql = @"SELECT wMountID, wDefMonID, wUpgMonID FROM TMOUNTCHART";
     private const string CompanionBonusChartSql = @"SELECT bBonusID, fBase, fLevelMultiplier FROM TCOMPANIONBONUSCHART";
     private const string CompanionRuneChartSql = @"SELECT wItemID, wMonID FROM TCOMPANIONRUNECHART";
@@ -275,7 +275,8 @@ SELECT wID, wMapID, fPosX, fPosY, fPosZ FROM TGODTOWERCHART ORDER BY wID";
                  dwReuseDelay, nReuseDelayInc, dwLoopDelay, dwKindDelay, bSpeedApply, bPositive, wMapID,
                  dwDuration, dwDurationInc, bMaintainType, bPriority, bStatic, dwClassID, bGlobal,
                  bIsRide, bIsHideSkill, bIsDismount, bEraseAct, bTargetRange, fPrice, wParentSkillID,
-                 dwWeaponID, wPosture, bORadius, bEraseHide, bTargetHit, bCanLearn, wItemID, wTriggerID FROM TSKILLCHART";
+                 dwWeaponID, wPosture, bORadius, bEraseHide, bTargetHit, bCanLearn, wItemID,
+                 wMinRange, wMaxRange, wPrevActiveID, wTargetActiveID, bRunFromServer, bCheckAttacker, wTriggerID FROM TSKILLCHART";
     // The learning costs per skill level (CTBLSkillPoint → CTSkillTemp::m_mapTSkillPoint).
     private const string SkillPointChartSql =
         @"SELECT wID, bLevel, bSkillPoint, bGroupPoint, bPrevSkillLevel, dwPayback FROM TSKILLPOINTCHART";
@@ -694,7 +695,10 @@ SELECT wID, wMapID, fPosX, fPosY, fPosZ FROM TGODTOWERCHART ORDER BY wID";
                     IsDismount: r.GetByteSafe(25) != 0, EraseAct: r.GetByteSafe(26), TargetRange: r.GetByteSafe(27),
                     Price: r.IsDBNull(28) ? 0f : Convert.ToSingle(r.GetValue(28)), ParentSkillId: r.GetUShortSafe(29),
                     WeaponId: r.GetUIntSafe(30), Posture: r.GetUShortSafe(31), ORadius: r.GetByteSafe(32),
-                    EraseHide: r.GetByteSafe(33), TargetHit: r.GetByteSafe(34), CanLearn: r.GetByteSafe(35), UseItem: r.GetUShortSafe(36), TriggerId: r.GetUShortSafe(37));
+                    EraseHide: r.GetByteSafe(33), TargetHit: r.GetByteSafe(34), CanLearn: r.GetByteSafe(35), UseItem: r.GetUShortSafe(36),
+                    MinRange: r.GetUShortSafe(37), MaxRange: r.GetUShortSafe(38), PrevActiveId: r.GetUShortSafe(39),
+                    TargetActiveId: r.GetUShortSafe(40), RunFromServer: r.GetByteSafe(41), CheckAttacker: r.GetByteSafe(42),
+                    TriggerId: r.GetUShortSafe(43));
             }
 
         await using (var cmd = new SqlCommand(SkillPointChartSql, c))
@@ -729,7 +733,8 @@ SELECT wID, wMapID, fPosX, fPosY, fPosZ FROM TGODTOWERCHART ORDER BY wID";
                     ChaseRange: r.GetUShortSafe(14),
                     RecallType: r.GetByteSafe(15), SummonAttr: r.GetUShortSafe(16), Class: r.GetByteSafe(17),
                     Race: r.GetByteSafe(18), IsSelf: r.GetByteSafe(19), CanSelect: r.GetByteSafe(20),
-                    CanAttack: r.GetByteSafe(21), Tame: r.GetByteSafe(22), Remove: r.GetByteSafe(23));
+                    CanAttack: r.GetByteSafe(21), Tame: r.GetByteSafe(22), Remove: r.GetByteSafe(23),
+                    Size: r.IsDBNull(24) ? 0f : Convert.ToSingle(r.GetValue(24)));
             }
 
         await using (var cmd = new SqlCommand(MountChartSql, c))

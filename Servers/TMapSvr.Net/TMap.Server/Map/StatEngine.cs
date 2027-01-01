@@ -1,4 +1,4 @@
-using TMap.Data;
+﻿using TMap.Data;
 
 namespace TMap.Server.Map;
 
@@ -289,6 +289,27 @@ public static class StatEngine
         uint ias = (uint)Math.Min(SumMagic(ch, mt, t), 100);
         if (ias != 0) rate = rate * (100 - ias) / 100;
         return rate;
+    }
+
+    /// <summary>C++ <c>CTObjBase::GetAtkSpeed</c> for a monster (M2): the <c>FTYPE_NAS</c> / <c>FTYPE_MNAS</c> formula on the
+    /// monster's race and class seeds (<c>m_pTRACE</c> / <c>m_pTCLASS</c> from the chart's <c>bRace</c> / <c>bClass</c>); a
+    /// monster has no gear, so no item speed. 0 for <c>TAD_NONE</c> or a race/class missing from the charts.</summary>
+    public static uint MonsterAtkSpeed(byte race, byte @class, byte tad, TemplateStore t)
+    {
+        byte ft = tad switch { TadPhysical or TadLong => FtypeNas, TadMagic => FtypeMnas, _ => (byte)0 };
+        if (ft == 0 || !t.Classes.TryGetValue(@class, out var cls) || !t.Races.TryGetValue(race, out var r)) return 0;
+        var f = t.Formula(ft);
+        uint init = f?.Init ?? 0;
+        float rateX = f?.RateX ?? 0f, rateY = f?.RateY ?? 0f;
+        return (uint)MathF.Min(init, MathF.Max(rateY - SeedRaw(ft == FtypeNas ? MtypeDex : MtypeWis, r, cls) * rateX, 0f));
+    }
+
+    /// <summary>C++ <c>CTObjBase::GetAtkSpeedRate</c> for a monster (M2): 100, scaled by the monster's own speed buffs and
+    /// debuffs (<c>CalcAbilityValue</c> on <c>MTYPE_PAS</c> / <c>LAS</c> / <c>MPAS</c>); no gear, so no item rate.</summary>
+    public static uint MonsterAtkSpeedRate(IReadOnlyList<MaintainSkill> buffs, byte tad)
+    {
+        byte mt = tad switch { TadPhysical => MtypePas, TadLong => MtypeLas, TadMagic => MtypeMpas, _ => (byte)0 };
+        return mt == 0 || buffs.Count == 0 ? SpeedRate : BuffLayer.Apply(buffs, SpeedRate, mt);
     }
 
     // ==================== the 2nd-ability engine ====================

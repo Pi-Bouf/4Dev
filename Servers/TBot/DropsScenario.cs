@@ -14,12 +14,19 @@ public static partial class Scenarios
     private static (byte Slot, ushort Id, int Magic) DropItem(PacketReader r)
     {
         byte slot = r.ReadByte();
+        var (id, m) = ItemBlock(r);
+        return (slot, id, m);
+    }
+
+    /// <summary>An item block (C++ <c>CTItem::WrapPacketClient</c>): the item id and number of magic options, read to its end.</summary>
+    private static (ushort Id, int Magic) ItemBlock(PacketReader r)
+    {
         ushort id = r.ReadUInt16(); r.ReadByte(); r.ReadByte(); r.ReadUInt16(); r.ReadUInt16(); r.ReadByte();
         r.ReadUInt32(); r.ReadUInt32(); r.ReadByte(); r.ReadByte(); r.ReadByte(); r.ReadInt64();
         r.ReadByte(); r.ReadByte(); r.ReadByte(); r.ReadUInt16(); r.ReadUInt16(); r.ReadByte();
         byte m = r.ReadByte();
         for (int k = 0; k < m; k++) { r.ReadByte(); r.ReadUInt16(); }
-        return (slot, id, m);
+        return (id, m);
     }
 
     private static async Task<int> RunDropsAsync(BotConfig cfg)
@@ -85,7 +92,7 @@ public static partial class Scenarios
                     a.Discard(CS_GETITEM_ACK);
                     a.Send(Req(CS_MONITEMTAKE_REQ, w => { w.WriteUInt32(mon); w.WriteByte(items[0].Slot); w.WriteByte(0xFF); w.WriteByte(0xFF); }));
                     var got = a.TryWait(CS_GETITEM_ACK);
-                    if (got is not null && Read(got, r => r.ReadUInt16()) == items[0].Id) taken = items[0].Id;
+                    if (got is not null && Read(got, r => ItemBlock(r).Id) == items[0].Id) taken = items[0].Id;
                     Check("drops: A takes a dropped item (CS_GETITEM_ACK)", taken != 0, Describe(got));
                 }
                 a.Send(Req(CS_MONITEMLIST_REQ, w => { w.WriteByte(0); w.WriteUInt32(mon); }));

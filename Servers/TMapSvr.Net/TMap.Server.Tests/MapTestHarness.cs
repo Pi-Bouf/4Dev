@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging.Abstractions;
+﻿using Microsoft.Extensions.Logging.Abstractions;
 using TMap.Data;
 using TMap.Protocol;
 using TMap.Server.Map;
@@ -32,9 +32,11 @@ internal sealed class MapTestHarness
         t.MonsterTemplates[chartId] = t.MonsterTemplates.TryGetValue(chartId, out var existing)
             ? existing with { Skill1 = MonsterMelee }
             : new MonsterTemplate(chartId, 5, 0, Skill1: MonsterMelee);
-        t.Skills.TryAdd(MonsterMelee, new SkillTemplate(MonsterMelee, Kind: 0, UseMp: 0, UseMpType: 0, UseHp: 0,
+        var melee = new SkillTemplate(MonsterMelee, Kind: 0, UseMp: 0, UseMpType: 0, UseHp: 0,
             UseHpType: 0, StartLevel: 1, MaxLevel: 1, NextLevel: 0, ReuseDelay: 0, ReuseDelayInc: 0, LoopDelay: 0,
-            KindDelay: 0, SpeedApply: 0, Positive: 0, MapId: 0xFFFF));
+            KindDelay: 0, SpeedApply: 0, Positive: 0, MapId: 0xFFFF, MaxRange: 2, TriggerId: MonsterMelee);
+        melee.Data.Add(new SkillDataRow(0, 1, 1, 30, 5, 100, 0, 0));   // the live skill 700's row: physical MTYPE_DAMAGE at 100 %
+        t.Skills.TryAdd(MonsterMelee, melee);
         return t;
     }
 

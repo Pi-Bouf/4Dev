@@ -1,4 +1,4 @@
-using TMap.Protocol;
+﻿using TMap.Protocol;
 using TMap.Server.Map;
 using Xunit;
 
@@ -58,10 +58,13 @@ public class MonsterHitReportTests
         Assert.Equal(80u, ch.Hp);
     }
 
+    /// <summary>C++ OnCS_DEFEND_REQ (CSHandler.cpp:1563-1579): with the attacking monster found, its own magic power and
+    /// aid country replace the report's; only bCanSelect is the report's. (The port used to echo the reporter's.)</summary>
     [Fact]
-    public async Task TheAck_EchoesTheReportersMagicPowerSelectAndAidCountry()
+    public async Task TheAck_CarriesTheMonstersOwnMagicPowerAndAidCountry_AndEchoesSelect()
     {
         var (h, s, c, _, mon) = await Setup();
+        mon.MagicAp = 7; mon.MinWap = 1; mon.MaxWap = 2;
         var req = MapTestHarness.MonsterHitReq(mon.Id, 1);
         // CS_DEFEND_REQ body offsets: dwMgMinPower 36, dwMgMaxPower 40, bCanSelect 50, bAttackAidCountry 52.
         const int body = PacketHeader.Size;
@@ -76,11 +79,11 @@ public class MonsterHitReportTests
         r.ReadUInt32(); r.ReadUInt32(); r.ReadByte(); r.ReadByte(); r.ReadUInt32(); r.ReadByte();   // ids, host
         r.ReadUInt32(); r.ReadUInt32(); r.ReadByte(); r.ReadUInt32(); r.ReadByte(); r.ReadByte();   // act/ani, maintain, hit
         r.ReadUInt16(); r.ReadByte(); r.ReadUInt32(); r.ReadUInt32();                               // AL, level, pys power
-        Assert.Equal(33u, r.ReadUInt32());   // dwMgMinPower
-        Assert.Equal(44u, r.ReadUInt32());   // dwMgMaxPower
-        Assert.Equal(0, r.ReadByte());       // bCanSelect
+        Assert.Equal(8u, r.ReadUInt32());    // dwMgMinPower = the monster's GetMinMagicAP (wMAP + wMinWAP), not the report's 33
+        Assert.Equal(9u, r.ReadUInt32());    // dwMgMaxPower = wMAP + wMaxWAP, not 44
+        Assert.Equal(0, r.ReadByte());       // bCanSelect — the report's
         r.ReadByte(); r.ReadByte();          // bCancelCharge, bAttackCountry
-        Assert.Equal(2, r.ReadByte());       // bAttackAidCountry
+        Assert.Equal(mon.AidCountry, r.ReadByte());   // bAttackAidCountry — the monster's, not the report's 2
     }
 
     [Fact]
@@ -110,7 +113,7 @@ public class MonsterHitReportTests
     public async Task ASkillTheMonsterDoesNotOwn_IsRefused()
     {
         var store = MapTestHarness.WithMonsterMelee();
-        store.Skills[701] = store.Skills[MapTestHarness.MonsterMelee] with { Id = 701 };   // exists, but not chart 500's
+        store.Skills[701] = store.Skills[MapTestHarness.MonsterMelee] with { Id = 701, TriggerId = 701 };   // exists, but not chart 500's
         var h = new MapTestHarness(store);
         var ch = Victim();
         var (s, _) = await h.EnterAsync(1, 1, 1, x: 120, z: 100, preSeeded: ch);

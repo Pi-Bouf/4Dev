@@ -1,4 +1,4 @@
-using TMap.Data;
+﻿using TMap.Data;
 using TMap.Protocol;
 
 namespace TMap.Server.Map;
@@ -109,7 +109,7 @@ public sealed partial class MapService
         if (delay != 0)
         {
             _aiQueue.Enqueue(new PendingAi(mon, binding, mon.HostKey, eventHost, rhId, rhType),
-                _tickSeconds * 1000L + delay);
+                AiNowMs + delay);
             return;
         }
 
@@ -326,6 +326,7 @@ public sealed partial class MapService
         mon.HostId = pick.Char!.CharId;
         mon.Status = OsWakeup;
         NotifyHost(mon, old);
+        SelectSkill(mon, pick, isNew: true);
         return AiComplete(b, mon, eventHost, rhId, rhType);
     }
 
@@ -350,6 +351,7 @@ public sealed partial class MapService
         mon.HostKey++;
         mon.HostId = pick.Char!.CharId;
         NotifyHost(mon, old);
+        SelectSkill(mon, pick, isNew: true);
         return AiComplete(b, mon, eventHost, rhId, rhType);
     }
 
@@ -373,6 +375,7 @@ public sealed partial class MapService
             mon.HostKey++;
             mon.HostId = eventHost;
             NotifyHost(mon);
+            SelectSkill(mon, neu, isNew: true);
         }
 
         mon.TargetId = rhId;
@@ -406,25 +409,31 @@ public sealed partial class MapService
         return AiComplete(b, mon, eventHost, rhId, rhType);
     }
 
-    /// <summary>C++ <c>CTAICmdBeginAtk</c>/<c>CTAICmdAttack</c> (TAICmdBeginAtk.cpp:31, TAICmdAttack.cpp:26) —
-    /// swing at the current target. <c>Attack</c> additionally requires the event's target to still be ours.
-    ///
-    /// <para><b>Approximation:</b> the C++ picks <c>m_pNextSkill</c> via <c>SelectSkill</c> and announces it
-    /// (<c>CS_MONATTACK_ACK</c> + <c>SkillUse</c>); monster skills are not ported, so both commands delegate
-    /// to the basic melee (<see cref="AttackPlayer"/>), which emits the same announce with
-    /// <c>wSkillID = 0</c> plus the damage packet. The attack-speed cadence is still honoured.</para></summary>
+    /// <summary>C++ <c>CTAICmdBeginAtk::ExecAI</c> (TAICmdBeginAtk.cpp:31) and <c>CTAICmdAttack::ExecAI</c>
+    /// (TAICmdAttack.cpp:26): swing the skill <c>SelectSkill</c> picked (<see cref="MonsterSwing"/>) when it is ready and
+    /// not silenced, then pick the next one. <c>BeginAtk</c> swings only with a host and bumps the epoch; <c>Attack</c>
+    /// needs the event's target to still be the monster's, and re-picks even when it did not swing. The cadence is the
+    /// skill's own reuse (with the monster's attack speed), as in the C++.</summary>
     private bool ExecAttack(AiBinding b, Monster mon, uint eventHost, uint rhId, byte rhType, bool isBegin)
     {
-        if (!isBegin && (mon.TargetId != rhId || mon.TargetType != rhType))
-            return AiComplete(b, mon, eventHost, rhId, rhType);   // C++ skips the swing but still chains
-
-        if (ResolveMonTarget(mon) is { } target && _tickSeconds * 1000L >= mon.AtkNextMs)
+        uint now = (uint)AiNowMs;
+        if (isBegin)
         {
-            AttackTarget(mon, target, _tickSeconds * 1000L);
-            mon.AtkNextMs = _tickSeconds * 1000L + (mon.AtkSpeed != 0 ? mon.AtkSpeed : DefaultAtkSpeedMs);
+            if (FindHost(mon, mon.HostId) is { } host && mon.NextSkill is { } sk
+                && CanSilenceAttack(mon, sk.SkillId) && sk.CanUse(now))
+            {
+                MonsterSwing(mon, host, sk);
+                SelectSkill(mon, host, isNew: false);
+            }
+            mon.HostKey++;
         }
-
-        if (isBegin) mon.HostKey++;   // BeginAtk bumps the epoch; Attack does not
+        else if (mon.TargetId == rhId && mon.TargetType == rhType)
+        {
+            var host = FindHost(mon, mon.HostId);
+            if (host is not null && mon.NextSkill is { } sk && sk.CanUse(now) && CanSilenceAttack(mon, sk.SkillId))
+                MonsterSwing(mon, host, sk);
+            SelectSkill(mon, host, isNew: false);
+        }
         return AiComplete(b, mon, eventHost, rhId, rhType);
     }
 
@@ -434,10 +443,13 @@ public sealed partial class MapService
     private bool ExecFollow(AiBinding b, Monster mon, uint eventHost, uint rhId, byte rhType)
     {
         _log.LogDebug("[mon] FOLLOW mon {Mon} host {Host} target {Target} mode {Mode}.", mon.Id, mon.HostId, mon.TargetId, mon.Mode);
-        if (_state.FindByChar(mon.HostId) is { State: EnterState.InGame, Char: { } host })
+        if (_state.FindByChar(mon.HostId) is { State: EnterState.InGame, Char: { } host } hs)
+        {
             foreach (var p in _state.PlayersAround(mon))
                 SendCS_MONACTION_ACK(p, mon.Id, TaFollow, host.PosX, host.PosY, host.PosZ,
                     mon.TargetId, mon.TargetType != 0 ? mon.TargetType : OtPc);
+            SelectSkill(mon, hs, isNew: false);
+        }
 
         mon.HostKey++;
         return AiComplete(b, mon, eventHost, rhId, rhType);
@@ -706,8 +718,6 @@ public sealed partial class MapService
     /// <summary>C++ <c>CTObjBase::CheckAttack</c> — whether the monster is able to act offensively (not
     /// silenced/rooted). The blocking maintain-types that drive it are not ported for monsters, so this reads
     /// as always-true; the gate is threaded through every call site so it becomes live for free later.</summary>
-    private static bool CheckAttack(Monster mon) => !mon.Dead;
-
     /// <summary>C++ <c>m_pSPAWN-&gt;m_pSPAWN-&gt;m_bRoamType == 4</c> — a pinned "fixed monster" never follows.
     /// The roam-type column is unloaded, so no monster is fixed yet.</summary>
     private static bool IsFixedMonster(Monster mon) => false;

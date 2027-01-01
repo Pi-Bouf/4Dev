@@ -1,4 +1,4 @@
-using TMap.Data;
+﻿using TMap.Data;
 using TMap.Protocol;
 using TMap.Server.Map;
 using Xunit;
@@ -23,7 +23,7 @@ public class SummonTests
     private static SkillTemplate Skill(ushort id, byte positive = 1, uint duration = 0, uint durationInc = 0, byte range = 0,
         byte maxLevel = 10)
         => new(id, 0, 0, 0, 0, 0, 1, maxLevel, 1, 0, 0, 0, 0, 0, positive, 0xFFFF, Duration: duration, DurationInc: durationInc,
-            TargetRange: range);
+            TargetRange: range, TriggerId: id);   // a skill is its own trigger (533 of the 765 live skills)
 
     private static TemplateStore Store()
     {

@@ -12,7 +12,7 @@ features that exist only in OLD/OLDER SOURCES are not ported.
 
 How to read this file:
 - **[What's left](#-whats-left)** (just below) — the to-do list, kept current. Start here.
-- **[Monster AI review](#monster-ai-review-december-2026--batches-m1m4)** — the M1 record and the C++ AI bugs not to copy.
+- **[Monster AI review](#monster-ai-review-december-2026--batches-m1m4)** — the M1 and M2 records and the C++ AI bugs not to copy.
 - **Phases 1–46** and **Done after Phase 46** — the history of the port. Their "Deferred" notes were true when written;
   most were closed by later work (each `MapService.*.cs` header names its C++ sources and what it still leaves out).
   Whatever is still open is listed in What's left.
@@ -22,18 +22,11 @@ How to read this file:
 
 ## 🚧 What's left
 
-### 1. Monster AI — batches M2, M3, M4 (the main remaining work, in that order)
+### 1. Monster AI — batches M3, M4 (the main remaining work, in that order)
 
 Found by the December 2026 line-by-line review of `TAICmd*`, `TMonsterAI`, `TMonster`, `TMonSpawn`, `TRecallMon` (M1, death
-to respawn, is done — see the review section).
+to respawn, and M2, monster combat, are done — see the review section).
 
-- **M2 — monster combat.**
-  - Monster skills are resolved as plain physical melee: no magic, no skill multipliers, no debuffs; heals and buffs a
-    monster casts are dropped.
-  - A monster always opens with its first skill: no choice by range or reuse time, `CS_MONSETSKILL_ACK` is never sent,
-    and `wMinRange` / `wMaxRange` / `wPrevActiveID` / `wTriggerID` are not loaded.
-  - `CheckAttack` ignores stun, root, sleep, blind and fear, and silence (`CanSilenceAttack`) isn't checked.
-  - The AI queue runs once a second (the C++ to the millisecond).
 - **M3 — groups.**
   - Essential and leader monsters never spawn; `wGroup` (one live member, the regen moving around the group, the
     Regen's `m_lpvGroup` redirect) and `wPartyID` are not loaded.
@@ -79,7 +72,7 @@ to respawn, is done — see the review section).
 
 ### 5. Tests still missing
 
-- TBot scenarios not written yet are listed in `../TBot/README.md`; monster combat (M2) and groups (M3) will need their own.
+- TBot scenarios not written yet are listed in `../TBot/README.md`; groups (M3) will need its own.
 
 ---
 
@@ -1596,7 +1589,7 @@ Ports the C++ `CTAICmdSetHost` scan (TAICmdSetHost.cpp:27) so an idle **aggressi
 > **Deferred at the time — all but two closed by Phase 46:** the **`TAICHART`** AI-script table, the
 > event-driven **`AT_ENTER`** trigger, the monster **`OS_*`** status enum and **`ChkHost`** are now ported.
 > Still open: `CanHost`'s **ghost branch** (a dead player within `CELL_SIZE/2` — replaced by the `Hp > 0`
-> filter, the port not modelling ghost) and `SelectSkill` (monster skill choice — monsters basic-attack only).
+> filter, the port not modelling ghost) and `SelectSkill` (monster skill choice — since done, M2).
 
 ---
 
@@ -1679,7 +1672,7 @@ empty". A synchronous-depth cap (16) guards a cyclic chart, which the C++ avoids
 round trip.
 
 > **Status (December 2026):** the Leave stall is done (M1, the real inven-lock and lottery-draw rules), the Lottery
-> command is done (S5), the others are in What's left — skills and `CheckAttack` in M2, the roam type, `m_bIsSelf`,
+> command is done (S5), skills and `CheckAttack` are done (M2), the others are in What's left — the roam type, `m_bIsSelf`,
 > `m_bCall` and the group redirect in M3.
 
 ### What the live data changed
@@ -1828,7 +1821,28 @@ C++ trees. Open questions for players are in [`../OPEN_QUESTIONS.md`](../OPEN_QU
   the C++ 1 ms delay, so no lootable corpse, and runs even on a suspended spawn — the port tested the monster's own
   quest flag instead); and a spawn with no delay gets one roll at boot like the C++ (644 rare dungeon spawns were
   retried every second, so always there). Tests +4.
-- **M2, M3, M4 — to do:** the detailed list is in [What's left](#-whats-left).
+- **M2 — monster combat (done).** A monster now fights with its own skills, as the C++ does:
+  - **The pick** (`SelectSkill`, an exact port): the skills in id order, the range band (`wMinRange`/`wMaxRange`, measured
+    body to body like `GetTargetDistance`), ready by reuse time, HP/MP cost and `wPrevActiveID`, the longer reuse first,
+    the other skill as fallback. A new pick is told to the host (`CS_MONSETSKILL_ACK`, skill + reach) on SetHost,
+    ChkHost and a host change, and on Follow/BeginAtk/Attack when it changed. A skill with an area target names the
+    monster itself in `CS_MONATTACK_ACK`.
+  - **The swing** (`BeginAtk`/`Attack`): only when the picked skill is ready (`SkillUse`: reuse at the monster's attack
+    speed, `MTYPE_PAS`/`LAS`/`MPAS` buffs, the kind delay), no more fixed `AtkSpeed` cadence. `CheckAttack` is real:
+    `bCanAttack` (410 chart monsters, 71 of them spawned, no longer attack — like the C++), stun/root/sleep/flash/dark,
+    fear (`SDT_AI` runaway), Getaway; silence stops all but the base attack kind (101).
+  - **The hit** (`OnCS_DEFEND_REQ` with a monster attacker): checked like the C++ — the skill not server-only, on its map,
+    the monster owning the skill's `wTriggerID`, `bCheckAttacker`, the target's `wTargetActiveID`, the country rule on a
+    monster target, a riding host's self-cast — then resolved by the real engine with the monster's own figures (physical,
+    long-range and magic power, attack level, crit by attack type): skill damage rows, magic, debuffs and buffs that stay
+    on the target, heals and buffs a monster casts on itself or another monster, the magic mirror, drains. The ack carries
+    the four power bands like the C++.
+  - **The AI clock** runs to the millisecond (a 50 ms timer; it was 1 s).
+  - Fixed, not copied: the C++ goes on with the client's own power figures when it can't find the attacking monster (any
+    figure against a player) — the port drops the report. Kept as in the C++: monsters 31141/31701 own skill 411 but not its
+    trigger 410, so their reports of it are refused. Still on the 1 s map clock: player skill reuse (unchanged).
+  - Tests `MonsterSkillTests` (13); TBot `monstercombat` 8/8 live.
+- **M3, M4 — to do:** the detailed list is in [What's left](#-whats-left).
 - **C++ bugs not to copy:** negative aggro stored into a DWORD (`SetAggro`), `Recover` dropping the damage owner's id,
   Regen crashing or stalling on missing chart rows, a failed boot roll never retried on a spawn with a delay
   (`Initialize` drops the Regen's result: 348 rare monsters lost until a restart), 5.0's dead roam check (`TAICmdRoam.cpp:52`); and the aid-country

@@ -1,4 +1,4 @@
-using TMap.Data;
+﻿using TMap.Data;
 using TMap.Protocol;
 
 namespace TMap.Server.Map;
@@ -248,6 +248,41 @@ public sealed class Monster
     public uint GetDefendPower() => Buffed(DisDefend ? DefendPower - Math.Min(Wdp, DefendPower) : DefendPower, BuffLayer.Pdp);
     public uint GetMagicDefPower() => Buffed(DisDefend ? MagicDefPower - Math.Min(Wdp, MagicDefPower) : MagicDefPower, BuffLayer.Mdp);
     public ushort GetAttackLevel() => (ushort)Buffed(AttackLevel, BuffLayer.Al);
+
+    // ---- Monster combat (M2): the attr chart's long-range and magic figures, the getters a monster's skill uses
+    // (C++ CTMonster::GetMinAP(bArrow) / GetMinMagicAP / GetMagicAtkLevel / GetCriticalMagicProb). ----
+    public uint LongAp { get; set; }           // m_wLAP
+    public uint MagicAp { get; set; }          // m_wMAP
+    public ushort MagicAtkLevel { get; set; }  // m_wMAL
+    public byte CritMagicProb { get; set; }    // m_bCriticalMP
+
+    /// <summary>C++ <c>CTMonster::GetMinAP(bArrow)</c>: the long-range band (<c>m_wLAP</c>) for an arrow, else the melee one.</summary>
+    public uint GetMinAp(bool arrow) => arrow ? Buffed(LongAp + (DisWeapon ? 0 : MinWap), BuffLayer.Lap) : GetMinAp();
+    public uint GetMaxAp(bool arrow) => arrow ? Buffed(LongAp + (DisWeapon ? 0 : MaxWap), BuffLayer.Lap) : GetMaxAp();
+    public uint GetMinMagicAp() => Buffed(MagicAp + (DisWeapon ? 0 : MinWap), BuffLayer.Map);
+    public uint GetMaxMagicAp() => Buffed(MagicAp + (DisWeapon ? 0 : MaxWap), BuffLayer.Map);
+    public ushort GetMagicAtkLevel() => (ushort)Buffed(MagicAtkLevel, BuffLayer.Mal);
+    public byte GetCritMagicProb() => (byte)Buffed(CritMagicProb, BuffLayer.Mcr);
+
+    /// <summary>The monster's own skills (C++ <c>m_mapTSKILL</c>, a <c>std::map</c> — so walked in skill-id order),
+    /// each at level 1 with its own reuse clock. Filled at spawn from the chart's <c>wSkill1..4</c>.</summary>
+    public SortedDictionary<ushort, Skill> Skills { get; } = new();
+
+    /// <summary>C++ <c>m_pNextSkill</c>: the skill the monster will swing next, picked by <c>SelectSkill</c>.</summary>
+    public Skill? NextSkill { get; set; }
+
+    /// <summary>C++ <c>m_fSize</c> (half the chart's <c>fSize</c>): pads the distance to the target.</summary>
+    public float Size { get; set; } = 0.5f;
+
+    /// <summary>C++ <c>m_bCanAttack</c> (the chart's <c>bCanAttack</c>): a monster that may never attack.</summary>
+    public bool CanAttack { get; set; } = true;
+
+    /// <summary>C++ <c>m_bGetaway</c>: the monster is fleeing for help (set by the call for help, M3); it does not attack.</summary>
+    public bool Getaway { get; set; }
+
+    /// <summary>The chart's race and class (C++ <c>m_pTRACE</c> / <c>m_pTCLASS</c>), which set its attack speed.</summary>
+    public byte Race { get; set; }
+    public byte Class { get; set; }
     public ushort GetDefendLevel() => (ushort)Buffed(DefendLevel, BuffLayer.Dl);
     public ushort GetMagicDefLevel() => (ushort)Buffed(MagicDefLevel, BuffLayer.Mdl);
     public byte GetCritProb() => (byte)Buffed(CritProb, BuffLayer.Cr);
