@@ -503,6 +503,17 @@ void CTachyonHUGEMAP::ResetTEX( LPTRENDERDEVICE pDevice,
 		nTextureCount = nTextureCount / SHADOWTEX_SIZE + (nTextureCount % SHADOWTEX_SIZE ? 1 : 0);
 		m_pSHADOWTEX->GetSurfaceLevel( 0, &pTIMG);
 
+		// Start from no shadow: parts of the window no resident unit covers kept the shadows of an older center
+		D3DLOCKED_RECT vLOCK;
+
+		if(SUCCEEDED(pTIMG->LockRect( &vLOCK, NULL, 0)))
+		{
+			for( int i=0; i<SHADOWTEX_SIZE; i++)
+				memset( (LPBYTE) vLOCK.pBits + i * vLOCK.Pitch, 0, SHADOWTEX_SIZE);
+
+			pTIMG->UnlockRect();
+		}
+
 		rect.SetRect(
 			0, 0,
 			SHADOWTEX_SIZE,
@@ -561,6 +572,23 @@ void CTachyonHUGEMAP::ResetTEX( LPTRENDERDEVICE pDevice,
 						NULL);
 				}
 			}
+		}
+
+		// A shadowless border: the shadow pass clamps, so the edge texels stretch over the terrain beyond the window
+		if(SUCCEEDED(pTIMG->LockRect( &vLOCK, NULL, 0)))
+		{
+			memset( vLOCK.pBits, 0, SHADOWTEX_SIZE);
+			memset( (LPBYTE) vLOCK.pBits + (SHADOWTEX_SIZE - 1) * vLOCK.Pitch, 0, SHADOWTEX_SIZE);
+
+			for( int i=0; i<SHADOWTEX_SIZE; i++)
+			{
+				LPBYTE pROW = (LPBYTE) vLOCK.pBits + i * vLOCK.Pitch;
+
+				pROW[0] = 0;
+				pROW[SHADOWTEX_SIZE - 1] = 0;
+			}
+
+			pTIMG->UnlockRect();
 		}
 
 		FLOAT fSCALE = FLOAT(m_nShadowPixel * m_nUnitLength) / FLOAT(SHADOWTEX_SIZE);
@@ -804,8 +832,9 @@ void CTachyonHUGEMAP::Render( CD3DDevice *pDevice)
 		pDevice->m_pDevice->SetTextureStageState( 0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
 		pDevice->m_pDevice->SetTextureStageState( 0, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
 
-		pDevice->m_pDevice->SetSamplerState( 0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-		pDevice->m_pDevice->SetSamplerState( 0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+		// Clamped: wrapping repeated the shadows of the far side of the window over the distant terrain
+		pDevice->m_pDevice->SetSamplerState( 0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+		pDevice->m_pDevice->SetSamplerState( 0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
 
 		pDevice->m_pDevice->SetRenderState( D3DRS_TEXTUREFACTOR, D3DCOLOR_ARGB( m_bSHADOW, 0x00, 0x00, 0x00));
 		pDevice->m_pDevice->SetRenderState( D3DRS_DEPTHBIAS, *((LPDWORD) &fDepthBias));
