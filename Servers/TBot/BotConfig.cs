@@ -12,6 +12,9 @@ public sealed class BotConfig
     public string Account { get; set; } = "test";
     public string Password { get; set; } = "test123";
 
+    /// <summary>A login token (just sso-token): logs in with it instead of the account and the password, and enters with its character.</summary>
+    public string SsoToken { get; set; } = "";
+
     public bool CreateAccount { get; set; }
 
     /// <summary>When true, only ensure the account exists (no login/char/enter) and exit.</summary>

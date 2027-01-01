@@ -227,6 +227,11 @@ CTClientWnd::CTClientWnd()
 	m_bLoadCustomUI = FALSE;
 	m_bAutoLogin = FALSE;
 	m_dwLoginDelay = 0;
+	m_bSsoStart = FALSE;
+	m_bSsoStarted = FALSE;
+	m_bSsoGroupID = 0;
+	m_bSsoChannel = 1;
+	m_dwSsoCharID = 0;
 	m_bChannel = 1;
 	m_bSlotID = 0;
 
@@ -328,9 +333,12 @@ void CTClientWnd::OnConnect( CTachyonSession *pSession, int nErrorCode)
 			{
 				//m_pTNet->m_bValidLogin = TRUE;
 
-				SendCS_LOGIN_REQ(
-					pEditID->m_strText,
-					strPW );
+				if( pEditID->m_strText.IsEmpty() && !m_strSsoToken.IsEmpty() )
+					SendCS_LOGIN_REQ( "", "", 0, m_strSsoToken);
+				else
+					SendCS_LOGIN_REQ(
+						pEditID->m_strText,
+						strPW );
 			}
 
 
@@ -645,6 +653,7 @@ void CTClientWnd::OnSessionMsg( CTachyonSession *pSession, CPacket *pPacket)
 	ON_TRECEIVE(CS_CHARLIST_ACK)
 	ON_TRECEIVE(CS_LOGIN_ACK)
 	ON_TRECEIVE(CS_START_ACK)
+	ON_TRECEIVE(CS_SSOSTART_ACK)
 
 	ON_TRECEIVE(CS_CHANNELLIST_ACK)
 	ON_TRECEIVE(CS_VETERAN_ACK)
@@ -2397,6 +2406,8 @@ void CTClientWnd::InitResource( CString strGroupID,
 			OnGM_LOGIN();
 		}
 	}
+	else if( !m_strSsoToken.IsEmpty() )
+		OnGM_LOGIN();
 
 	m_MainGame.m_pMacroProtection = new MacroProtection(&m_MainGame);
 

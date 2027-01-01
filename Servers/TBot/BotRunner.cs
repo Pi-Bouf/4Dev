@@ -59,15 +59,24 @@ public sealed class BotRunner
         var loginReq = new PacketWriter(Msg.CS_LOGIN_REQ);
         loginReq.WriteUInt16(version);
         loginReq.WriteString("");                                  // Zombie3
-        loginReq.WriteString(Sha1Util.UpperHex(_cfg.Password));    // password (uppercase SHA1 hex)
-        loginReq.WriteString("");                                  // Zombie1
+        bool sso = _cfg.SsoToken.Length > 0;
+        loginReq.WriteString(sso ? "" : Sha1Util.UpperHex(_cfg.Password)); // password (uppercase SHA1 hex)
+        loginReq.WriteString(_cfg.SsoToken);                       // Zombie1: the login token
         loginReq.WriteString("");                                  // Zombie2
-        loginReq.WriteString(_cfg.Account);
+        loginReq.WriteString(sso ? "" : _cfg.Account);
         loginReq.WriteInt64(0);                                    // dlCheck (exe checksum; ignored)
         loginReq.WriteInt64(Proto.ComputeLoginChecksum(Proto.ClientVersion));
         conn.Send(loginReq);
 
-        var ack = Expect(conn, Msg.CS_LOGIN_ACK, "CS_LOGIN_ACK");
+        // A token that names a character: CS_SSOSTART_ACK comes before CS_LOGIN_ACK.
+        uint ssoCharId = 0;
+        var ack = Expect(conn, sso ? null : Msg.CS_LOGIN_ACK, "CS_LOGIN_ACK");
+        if (sso && ack.Id == Msg.CS_SSOSTART_ACK)
+        {
+            (_cfg.GroupId, _cfg.Channel, ssoCharId) = (ack.ReadByte(), ack.ReadByte(), ack.ReadUInt32());
+            Log($"token: enter with char {ssoCharId} (group {_cfg.GroupId}, channel {_cfg.Channel})");
+            ack = Expect(conn, Msg.CS_LOGIN_ACK, "CS_LOGIN_ACK");
+        }
         byte result = ack.ReadByte();
         uint userId = ack.ReadUInt32();
         uint charId = ack.ReadUInt32();
@@ -114,6 +123,9 @@ public sealed class BotRunner
         {
             Log("no characters on this account");
         }
+
+        if (ssoCharId != 0)
+            firstCharId = ssoCharId;
 
         if (firstCharId == 0)
             firstCharId = CreateCharacter(conn);
@@ -331,10 +343,10 @@ public sealed class BotRunner
 
     // ---- helpers ------------------------------------------------------------------------------------
 
-    private static PacketReader Expect(BotConnection conn, ushort id, string name)
+    private static PacketReader Expect(BotConnection conn, ushort? id, string name)
     {
         var r = conn.Receive(Step);
-        if (r.Id != id)
+        if (id is not null && r.Id != id)     // null: any packet
             throw new InvalidOperationException($"expected {name} (0x{id:X4}) but got 0x{r.Id:X4}");
         return r;
     }

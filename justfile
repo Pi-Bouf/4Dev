@@ -45,6 +45,22 @@ docker-db-reset:
     docker volume rm araz_mssql-data
     docker compose up -d
 
+# Make a login token: just sso-token test, or just sso-token test MyChar --days 30 to enter the map with MyChar
+[group('sso')]
+sso-token account *options:
+    docker exec araz-loginsvr dotnet TLogin.Server.dll sso create {{ account }} {{ options }}
+
+# Same as sso-token, and put a shortcut that starts the game with the token on the desktop
+[group('sso')]
+[windows]
+sso-shortcut account *options:
+    ./Tools/sso-shortcut.ps1 {{ account }} {{ options }}
+
+# Revoke all the login tokens of an account
+[group('sso')]
+sso-revoke account:
+    docker exec araz-loginsvr dotnet TLogin.Server.dll sso revoke {{ account }}
+
 # Build the servers (.exe) into Servers/Services
 [group('docker')]
 docker-build-servers:

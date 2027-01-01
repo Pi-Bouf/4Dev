@@ -4193,6 +4193,11 @@
 #define CS_SECURITYCONFIRM_REQ                  (CS_LOGIN + 0x0018)
 #define CS_SECURITYCONFIRM_ACK                  (CS_LOGIN + 0x0019)
 #define CS_SECURITYRESULT_ACK                   (CS_LOGIN + 0x0020)
+#define CS_SSOSTART_ACK                         (CS_LOGIN + 0x0021)
+// Before CS_LOGIN_ACK, when the login token names a character to enter with
+// BYTE bGroupID
+// BYTE bChannel
+// DWORD dwCharID
 
 #define CS_DONATELIFE_REQ                       (CS_MAP + 0x0386)
 #define CS_FINISHCOMPANIONTRANSFER_ACK          (CS_MAP + 0x0390)

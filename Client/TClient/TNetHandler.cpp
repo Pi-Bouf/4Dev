@@ -93,6 +93,13 @@ int CTClientWnd::OnCS_LOGIN_ACK( CTachyonSession *pSession, CPacket *pPacket)
 			return TERR_NONE;
 		}
 
+		BOOL bTokenRefused = bResult != LR_DUPLICATE &&
+			!m_strSsoToken.IsEmpty() &&
+			m_TNet.FindFrame(ID_FRAME_LOGIN_NEW)->FindKid(ID_CTRLINST_ID)->m_strText.IsEmpty();
+
+		if( bTokenRefused )
+			m_strSsoToken.Empty();		// back to the ID and the password
+
 		m_TNet.EnableComponent(TRUE);
 		ReFresh();
 
@@ -105,6 +112,29 @@ int CTClientWnd::OnCS_LOGIN_ACK( CTachyonSession *pSession, CPacket *pPacket)
 		{
 			m_TNet.SetLevel(ID_FRAME_LOGIN_NEW);
 			m_bRelogin = FALSE;
+		}
+
+		if( bTokenRefused && bResult == LR_NOUSER )
+		{
+			MessageBox(
+				CString("This login token is not valid any more.\nLog in with your ID and your password."),
+				0, 0,
+				TSTR_OK,
+				TSTR_CANCEL,
+				ID_FRAME_LOBBY_1BTN_MSGBOX,
+				GM_CLOSE_MSGBOX,
+				GM_CLOSE_MSGBOX,
+				0,
+				FALSE,
+				TRUE,
+				0,
+				0,
+				"",
+				ID_SND_ERROR,
+				MEDIA_TSOUND,
+				TMSGBOXOPEN_OVERLAP);
+
+			return TERR_NONE;
 		}
 
 		switch(bResult)
@@ -214,6 +244,20 @@ int CTClientWnd::OnCS_LOGIN_ACK( CTachyonSession *pSession, CPacket *pPacket)
 		default					: return TERR_INTERNAL;
 		}
 	}
+
+	return TERR_NONE;
+}
+
+// The login token names a character: enter with it once the worlds, channels and characters are here.
+int CTClientWnd::OnCS_SSOSTART_ACK( CTachyonSession *pSession, CPacket *pPacket)
+{
+	(*pPacket)
+		>> m_bSsoGroupID
+		>> m_bSsoChannel
+		>> m_dwSsoCharID;
+
+	m_bSsoStart = !m_bSsoStarted;
+	m_bSsoStarted = TRUE;
 
 	return TERR_NONE;
 }
@@ -458,6 +502,11 @@ int CTClientWnd::OnCS_CHARLIST_ACK( CTachyonSession *pSession, CPacket *pPacket)
 	if( m_bSlotID >= bCount )
 		m_bSlotID = bCount - 1;
 
+	if( m_bSsoStart && StartSsoChar() )
+		return TERR_NONE;
+
+	m_bSsoStart = FALSE;
+
 	if( bCount )
 	{
 		if( m_TNet.m_dwLevel == ID_FRAME_LOADING )
@@ -642,9 +691,14 @@ int CTClientWnd::OnCS_START_ACK( CTachyonSession *pSession, CPacket *pPacket)
 
 	if(bResult)
 	{
-		m_TNet.SetLevel(ID_FRAME_CHAR_NEW);
+		if( m_bSsoStart )
+			OnGM_CHANGE_SELECT_CHAR();		// this screen was skipped: its models are not loaded yet
+		else
+			m_TNet.SetLevel(ID_FRAME_CHAR_NEW);
 		ReFresh();
 	}
+
+	m_bSsoStart = FALSE;
 
 	switch(bResult)
 	{
@@ -750,6 +804,14 @@ int CTClientWnd::OnCS_CHANNELLIST_ACK(CTachyonSession *pSession, CPacket *pPacke
 	{
 		m_TNet.m_bSelServerNum = 0;
 		m_TNet.InitGroupUI();
+
+		if( m_bSsoStart && SelectSsoGroup() )
+		{
+			SendCS_CHARLIST_REQ();
+			return TERR_NONE;
+		}
+
+		m_bSsoStart = FALSE;
 		m_TNet.EnableComponent(TRUE);
 		ReFresh();
 	}

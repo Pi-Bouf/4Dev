@@ -24,6 +24,10 @@ public sealed class LoginService
     private readonly bool _validateChecksum;
     private readonly ILogger<LoginService> _log;
     private readonly LoginThrottle _throttle;
+    private readonly SsoTokens? _sso;
+
+    // The throttle's "account" for token logins: no real account name holds a tab.
+    private const string SsoThrottleKey = "\tsso";
 
     // Distinct registered-user count per world, used only to mark a group FULL for new players
     // (mirrors CTLoginSvrModule::m_mapCurrentUser).
@@ -40,8 +44,10 @@ public sealed class LoginService
         IEmailSender email,
         bool validateChecksum,
         ILogger<LoginService> log,
-        LoginThrottle? throttle = null)
+        LoginThrottle? throttle = null,
+        SsoTokens? sso = null)
     {
+        _sso = sso;
         _throttle = throttle ?? new LoginThrottle();
         _global = global;
         _groups = groups;
@@ -107,7 +113,7 @@ public sealed class LoginService
 
         _ = r.ReadString();                    // Zombie3
         st.Password = r.ReadString();
-        _ = r.ReadString();                    // Zombie1
+        string ssoToken = r.ReadString();      // Zombie1: the login token, when the client was started with one
         _ = r.ReadString();                    // Zombie2
         st.UserName = r.ReadString();
         _ = r.ReadInt64();                     // dlCheck (exe checksum; ignored — TClient.exe not loaded)
@@ -128,6 +134,28 @@ public sealed class LoginService
         }
 
         string ip = ClientIp(conn);
+        SsoTokenRow? sso = null;
+        if (st.UserName.Length == 0 && ssoToken.StartsWith(SsoTokens.Prefix, StringComparison.Ordinal))
+        {
+            if (!_throttle.TryBegin(ip, SsoThrottleKey, out var ssoRetryAfter))
+            {
+                _log.LogWarning("Token login from {Ip}: too many wrong tokens, locked for {Seconds} s.", ip, (int)ssoRetryAfter.TotalSeconds);
+                SendLoginAck(conn, st, LoginResult.IpBlock, default, "Too many wrong login tokens", ssoRetryAfter);
+                return;
+            }
+            sso = _sso is null ? null : await _sso.UseAsync(ssoToken);
+            if (sso is null)
+            {
+                _log.LogInformation("Token login from {Ip}: unknown, expired or revoked token.", ip);
+                SendLoginAck(conn, st, LoginResult.NoUser, default);
+                return;
+            }
+            _throttle.Clear(ip, SsoThrottleKey);
+            // From here it is a normal login: TLogin still checks the bans and the double logins.
+            st.UserName = sso.UserName;
+            st.Password = sso.Password;
+        }
+
         string hwid = ""; // HWID/MAC not carried in this build's CS_LOGIN_REQ
 
         if (!_hwid.IsAllowed(st.UserName, hwid, st.MacAddress, ""))
@@ -174,6 +202,9 @@ public sealed class LoginService
         if (result == LoginResult.Security && _twoFactor.IsTrusted(st.UserName, hwid, st.MacAddress, ""))
             result = LoginResult.Success;
 
+        if (result == LoginResult.Success && sso is { CharId: not 0 })
+            await SendSsoStartAsync(conn, sso);
+
         SendLoginAck(conn, st, result, login);
 
         switch (result)
@@ -190,6 +221,24 @@ public sealed class LoginService
                 _log.LogInformation("Login '{User}' from {Ip} => {Result}", st.UserName, ip, result);
                 break;
         }
+    }
+
+    /// <summary>Tells the client which character to enter with. Sent before CS_LOGIN_ACK; skipped (the client then shows its
+    /// usual lists) when the account does not own the character any more.</summary>
+    private async Task SendSsoStartAsync(PacketConnection conn, SsoTokenRow sso)
+    {
+        if (!_groups.TryGetValue(sso.GroupId, out var g) ||
+            !(await g.Db.CharListAsync(sso.UserId)).Exists(c => c.CharId == sso.CharId))
+        {
+            _log.LogWarning("Token login '{User}': character {Char} of world {Group} is gone.", sso.UserName, sso.CharId, sso.GroupId);
+            return;
+        }
+
+        var w = new PacketWriter(Msg.CS_SSOSTART_ACK);
+        w.WriteByte(sso.GroupId);
+        w.WriteByte(sso.Channel);
+        w.WriteUInt32(sso.CharId);
+        conn.Send(w);
     }
 
     private static void Register(LoginSessionState st, LoginRow login)

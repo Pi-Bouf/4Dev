@@ -8,14 +8,13 @@
 #include "HwidManager.h" 
 #endif
 
-void CTClientWnd::SendCS_LOGIN_REQ(CString fixedUserID, CString fixedPassword, DWORD dwSiteCode)
+void CTClientWnd::SendCS_LOGIN_REQ(CString fixedUserID, CString fixedPassword, DWORD dwSiteCode, CString strSsoToken)
 {
 	CPacket vMSG;
 
 	WORD wVersion = TVERSION;
 	CString Zombie3 = 0;
 	CString Zombie2 = 0;
-	CString Zombie1 = 0;
 
 	INT64 llChecksum;
 	INT64 key = 0x336c3aebf71a8b08;
@@ -35,7 +34,7 @@ void CTClientWnd::SendCS_LOGIN_REQ(CString fixedUserID, CString fixedPassword, D
 		<< wVersion
 		<< Zombie3
 		<< fixedPassword
-		<< Zombie1
+		<< strSsoToken		// was unused ("Zombie1")
 		<< Zombie2
 		<< fixedUserID
 		<< theApp.m_dlCheckFile

@@ -62,6 +62,13 @@ public:
 	DWORD m_dwLoginDelay;
 	BYTE m_bAutoLogin;
 	BYTE m_bRelogin;
+
+	CString m_strSsoToken;		// login token of the command line: logs in when no ID is typed. Empty once refused
+	BYTE m_bSsoStart;			// entering the map with m_dwSsoCharID, without the server and character screens
+	BYTE m_bSsoStarted;			// done once: coming back from the game shows the characters
+	BYTE m_bSsoGroupID;
+	BYTE m_bSsoChannel;
+	DWORD m_dwSsoCharID;
 	BYTE m_bLoadCustomUI;		// InitUI() reset the frames to default: re-apply the saved layout on the next world entry
 
 	TFrame *m_pMainFrameBak;
@@ -370,7 +377,12 @@ public:
 	void SendCS_LOGIN_REQ(
 		CString strUserID,
 		CString strPasswd,
-		DWORD dwSiteCode = 0);
+		DWORD dwSiteCode = 0,
+		CString strSsoToken = "");
+
+	BOOL SelectSsoGroup();
+	BOOL StartSsoChar();
+	void StartGame();
 
 	void SendCS_SECURITYCONFIRM_ACK(CString strCode);
 
@@ -389,6 +401,7 @@ public:
 	int OnCS_CHARLIST_ACK( CTachyonSession *pSession, CPacket *pPacket);
 	int OnCS_LOGIN_ACK( CTachyonSession *pSession, CPacket *pPacket);
 	int OnCS_START_ACK( CTachyonSession *pSession, CPacket *pPacket);
+	int OnCS_SSOSTART_ACK( CTachyonSession *pSession, CPacket *pPacket);
 
 	int OnCS_CHANNELLIST_ACK( CTachyonSession *pSession, CPacket *pPacket);
 	int OnCS_VETERAN_ACK( CTachyonSession *pSession, CPacket *pPacket);

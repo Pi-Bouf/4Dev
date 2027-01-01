@@ -48,7 +48,7 @@ int CTClientWnd::OnGM_LOGIN()
 	m_bAutoLogin = FALSE;
 	m_dwLoginDelay = 0;
 
-	if(!pEditID->m_strText.IsEmpty())
+	if(!pEditID->m_strText.IsEmpty() || !m_strSsoToken.IsEmpty())
 	{
 		m_TNet.EnableComponent(FALSE);
 
@@ -951,20 +951,67 @@ int CTClientWnd::OnGM_START_GAME()
 			m_bChannel,
 			m_vTCHARINFO[bSlot]->m_dwID);*/
 
-		SendCS_START_REQ(
-			m_pTGROUP->m_bGroupID,
-			m_bChannel,
-			m_vTCHARINFO[m_bSlotID]->m_dwID);
-
-		LoadingIMG();
-
-		m_strLOADMSG = CTChart::LoadString(TSTR_LOADMSG_WAITFORSTART);
-		Render();
-		m_TNet.ResetLight();
-		CloseMessageBox();
+		StartGame();
 	}
 
 	return TERR_NONE;
+}
+
+// Enters the map with the selected character.
+void CTClientWnd::StartGame()
+{
+	SendCS_START_REQ(
+		m_pTGROUP->m_bGroupID,
+		m_bChannel,
+		m_vTCHARINFO[m_bSlotID]->m_dwID);
+
+	LoadingIMG();
+
+	m_strLOADMSG = CTChart::LoadString(TSTR_LOADMSG_WAITFORSTART);
+	Render();
+	m_TNet.ResetLight();
+	CloseMessageBox();
+}
+
+// Picks the world and the channel of the login token, as OnGM_SELECT_CHANNEL does for a click.
+BOOL CTClientWnd::SelectSsoGroup()
+{
+	for( size_t i=0; i<m_vTGroups.size(); i++)
+	{
+		if( m_vTGroups[i]->m_bGroupID != m_bSsoGroupID )
+			continue;
+
+		if( m_pTGROUP )
+			delete m_pTGROUP;
+		m_pTGROUP = m_vTGroups[i]->Clone();
+		m_bChannel = m_bSsoChannel;
+
+		for( size_t j=0; j<m_pTGROUP->m_vChannel.size(); j++)
+			if( m_pTGROUP->m_vChannel[j]->bID == m_bChannel )
+				m_pTGROUP->m_bSelectedChannelIndex = BYTE(j);
+
+		return TRUE;
+	}
+
+	return FALSE;
+}
+
+// Enters with the character of the login token. FALSE: it is not in the list.
+BOOL CTClientWnd::StartSsoChar()
+{
+	for( size_t i=0; i<m_vTCHARINFO.size(); i++)
+	{
+		if( m_vTCHARINFO[i]->m_dwID != m_dwSsoCharID )
+			continue;
+
+		m_bSlotID = BYTE(i);
+		m_TNet.EnableComponent(TRUE);
+		StartGame();
+
+		return TRUE;
+	}
+
+	return FALSE;
 }
 
 int CTClientWnd::OnGM_CHANGE_START_GAME()
