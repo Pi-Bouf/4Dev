@@ -248,18 +248,19 @@ int CTClientWnd::OnCS_LOGIN_ACK( CTachyonSession *pSession, CPacket *pPacket)
 	return TERR_NONE;
 }
 
-// The login token names a character: enter with it once the worlds, channels and characters are here.
-int CTClientWnd::OnCS_SSOSTART_ACK( CTachyonSession *pSession, CPacket *pPacket)
+// The answer to a login token. When it names a character, the client enters with it once it has the worlds, channels and characters.
+int CTClientWnd::OnCS_SSOLOGIN_ACK( CTachyonSession *pSession, CPacket *pPacket)
 {
 	(*pPacket)
 		>> m_bSsoGroupID
 		>> m_bSsoChannel
 		>> m_dwSsoCharID;
 
-	m_bSsoStart = !m_bSsoStarted;
-	m_bSsoStarted = TRUE;
+	m_bSsoStart = m_dwSsoCharID && !m_bSsoStarted;
+	if( m_bSsoStart )
+		m_bSsoStarted = TRUE;
 
-	return TERR_NONE;
+	return OnCS_LOGIN_ACK( pSession, pPacket);		// the rest is a CS_LOGIN_ACK
 }
 
 bool _compare_group(LPTGROUP pGL, LPTGROUP pGR)

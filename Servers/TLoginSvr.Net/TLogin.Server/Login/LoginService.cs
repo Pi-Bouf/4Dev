@@ -75,6 +75,7 @@ public sealed class LoginService
             switch (r.Id)
             {
                 case Msg.CS_LOGIN_REQ: await OnLoginAsync(conn, st, r); break;
+                case Msg.CS_SSOLOGIN_REQ: await OnSsoLoginAsync(conn, st, r); break;
                 case Msg.CS_AGREEMENT_REQ: await OnAgreementAsync(conn, st, r); break;
                 case Msg.CS_GROUPLIST_REQ: await OnGroupListAsync(conn, st, r); break;
                 case Msg.CS_CHANNELLIST_REQ: await OnChannelListAsync(conn, st, r); break;
@@ -104,6 +105,7 @@ public sealed class LoginService
 
     private async Task OnLoginAsync(PacketConnection conn, LoginSessionState st, PacketReader r)
     {
+        st.TokenLogin = false;
         ushort version = r.ReadUInt16();
         if (version != Proto.ClientVersion)
         {
@@ -113,7 +115,7 @@ public sealed class LoginService
 
         _ = r.ReadString();                    // Zombie3
         st.Password = r.ReadString();
-        string ssoToken = r.ReadString();      // Zombie1: the login token, when the client was started with one
+        _ = r.ReadString();                    // Zombie1
         _ = r.ReadString();                    // Zombie2
         st.UserName = r.ReadString();
         _ = r.ReadInt64();                     // dlCheck (exe checksum; ignored — TClient.exe not loaded)
@@ -133,29 +135,58 @@ public sealed class LoginService
             return; // C++ returns EC_SESSION_INVALIDCHAR without replying
         }
 
-        string ip = ClientIp(conn);
-        SsoTokenRow? sso = null;
-        if (st.UserName.Length == 0 && ssoToken.StartsWith(SsoTokens.Prefix, StringComparison.Ordinal))
+        await AuthenticateAsync(conn, st, channeling, null);
+    }
+
+    // ----- CS_SSOLOGIN_REQ -----------------------------------------------------------------------
+
+    private async Task OnSsoLoginAsync(PacketConnection conn, LoginSessionState st, PacketReader r)
+    {
+        st.TokenLogin = true;
+        ushort version = r.ReadUInt16();
+        if (version != Proto.ClientVersion)
         {
-            if (!_throttle.TryBegin(ip, SsoThrottleKey, out var ssoRetryAfter))
-            {
-                _log.LogWarning("Token login from {Ip}: too many wrong tokens, locked for {Seconds} s.", ip, (int)ssoRetryAfter.TotalSeconds);
-                SendLoginAck(conn, st, LoginResult.IpBlock, default, "Too many wrong login tokens", ssoRetryAfter);
-                return;
-            }
-            sso = _sso is null ? null : await _sso.UseAsync(ssoToken);
-            if (sso is null)
-            {
-                _log.LogInformation("Token login from {Ip}: unknown, expired or revoked token.", ip);
-                SendLoginAck(conn, st, LoginResult.NoUser, default);
-                return;
-            }
-            _throttle.Clear(ip, SsoThrottleKey);
-            // From here it is a normal login: TLogin still checks the bans and the double logins.
-            st.UserName = sso.UserName;
-            st.Password = sso.Password;
+            SendLoginAck(conn, st, LoginResult.Version, default);
+            return;
         }
 
+        string token = r.ReadString();
+        _ = r.ReadInt64();                     // dlCheck, ignored as in CS_LOGIN_REQ
+        long checksumRecv = r.ReadInt64();
+        string ip = ClientIp(conn);
+
+        if (_validateChecksum && Proto.ComputeLoginChecksum(version) != checksumRecv)
+        {
+            _log.LogWarning("Token login from {Ip}: client checksum mismatch.", ip);
+            return;
+        }
+
+        if (!_throttle.TryBegin(ip, SsoThrottleKey, out var retryAfter))
+        {
+            _log.LogWarning("Token login from {Ip}: too many wrong tokens, locked for {Seconds} s.", ip, (int)retryAfter.TotalSeconds);
+            SendLoginAck(conn, st, LoginResult.IpBlock, default, "Too many wrong login tokens", retryAfter);
+            return;
+        }
+
+        var sso = _sso is null ? null : await _sso.UseAsync(token);
+        if (sso is null)
+        {
+            _log.LogInformation("Token login from {Ip}: unknown, expired or revoked token.", ip);
+            SendLoginAck(conn, st, LoginResult.NoUser, default);
+            return;
+        }
+        _throttle.Clear(ip, SsoThrottleKey);
+
+        // From here it is a normal login: TLogin still checks the bans and the double logins.
+        st.UserName = sso.UserName;
+        st.Password = sso.Password;
+        await AuthenticateAsync(conn, st, 0, sso);
+    }
+
+    /// <summary>Logs in <see cref="LoginSessionState.UserName"/>, from a password or a token (<paramref name="sso"/>), and answers.</summary>
+    private async Task AuthenticateAsync(PacketConnection conn, LoginSessionState st, byte channeling, SsoTokenRow? sso)
+    {
+        string ip = ClientIp(conn);
         string hwid = ""; // HWID/MAC not carried in this build's CS_LOGIN_REQ
 
         if (!_hwid.IsAllowed(st.UserName, hwid, st.MacAddress, ""))
@@ -202,10 +233,8 @@ public sealed class LoginService
         if (result == LoginResult.Security && _twoFactor.IsTrusted(st.UserName, hwid, st.MacAddress, ""))
             result = LoginResult.Success;
 
-        if (result == LoginResult.Success && sso is { CharId: not 0 })
-            await SendSsoStartAsync(conn, sso);
-
-        SendLoginAck(conn, st, result, login);
+        var start = result == LoginResult.Success && sso is { CharId: not 0 } && await OwnsCharacterAsync(sso) ? sso : null;
+        SendLoginAck(conn, st, result, login, start: start);
 
         switch (result)
         {
@@ -223,22 +252,15 @@ public sealed class LoginService
         }
     }
 
-    /// <summary>Tells the client which character to enter with. Sent before CS_LOGIN_ACK; skipped (the client then shows its
-    /// usual lists) when the account does not own the character any more.</summary>
-    private async Task SendSsoStartAsync(PacketConnection conn, SsoTokenRow sso)
+    /// <summary>False when the account does not own the token's character any more: the client then shows its usual lists.</summary>
+    private async Task<bool> OwnsCharacterAsync(SsoTokenRow sso)
     {
-        if (!_groups.TryGetValue(sso.GroupId, out var g) ||
-            !(await g.Db.CharListAsync(sso.UserId)).Exists(c => c.CharId == sso.CharId))
-        {
-            _log.LogWarning("Token login '{User}': character {Char} of world {Group} is gone.", sso.UserName, sso.CharId, sso.GroupId);
-            return;
-        }
+        if (_groups.TryGetValue(sso.GroupId, out var g) &&
+            (await g.Db.CharListAsync(sso.UserId)).Exists(c => c.CharId == sso.CharId))
+            return true;
 
-        var w = new PacketWriter(Msg.CS_SSOSTART_ACK);
-        w.WriteByte(sso.GroupId);
-        w.WriteByte(sso.Channel);
-        w.WriteUInt32(sso.CharId);
-        conn.Send(w);
+        _log.LogWarning("Token login '{User}': character {Char} of world {Group} is gone.", sso.UserName, sso.CharId, sso.GroupId);
+        return false;
     }
 
     private static void Register(LoginSessionState st, LoginRow login)
@@ -248,9 +270,15 @@ public sealed class LoginService
     }
 
     private void SendLoginAck(PacketConnection conn, LoginSessionState st, LoginResult result, LoginRow? login,
-        string? blockReason = null, TimeSpan blockTime = default)
+        string? blockReason = null, TimeSpan blockTime = default, SsoTokenRow? start = null)
     {
-        var w = new PacketWriter(Msg.CS_LOGIN_ACK);
+        var w = new PacketWriter(st.TokenLogin ? Msg.CS_SSOLOGIN_ACK : Msg.CS_LOGIN_ACK);
+        if (st.TokenLogin)                                       // the character to enter with, then the same fields
+        {
+            w.WriteByte(start?.GroupId ?? 0);
+            w.WriteByte(start?.Channel ?? 0);
+            w.WriteUInt32(start?.CharId ?? 0);
+        }
         w.WriteByte((byte)result);
         w.WriteUInt32(login?.UserId ?? 0);
         w.WriteUInt32(login?.CharId ?? 0);

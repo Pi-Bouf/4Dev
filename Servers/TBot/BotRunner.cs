@@ -54,28 +54,38 @@ public sealed class BotRunner
         Log($"connecting to login {_cfg.LoginHost}:{_cfg.LoginPort} ...");
         using var conn = new BotConnection(_cfg.LoginHost, _cfg.LoginPort, !_cfg.NoCrypt);
 
-        // CS_LOGIN_REQ — order from CTClientWnd::SendCS_LOGIN_REQ (zombies are empty strings).
+        // CS_SSOLOGIN_REQ with a token, else CS_LOGIN_REQ — order from CTClientWnd::SendCS_LOGIN_REQ (zombies are empty strings).
         ushort version = _cfg.OverrideVersion != 0 ? _cfg.OverrideVersion : Proto.ClientVersion;
-        var loginReq = new PacketWriter(Msg.CS_LOGIN_REQ);
-        loginReq.WriteUInt16(version);
-        loginReq.WriteString("");                                  // Zombie3
         bool sso = _cfg.SsoToken.Length > 0;
-        loginReq.WriteString(sso ? "" : Sha1Util.UpperHex(_cfg.Password)); // password (uppercase SHA1 hex)
-        loginReq.WriteString(_cfg.SsoToken);                       // Zombie1: the login token
-        loginReq.WriteString("");                                  // Zombie2
-        loginReq.WriteString(sso ? "" : _cfg.Account);
+        var loginReq = new PacketWriter(sso ? Msg.CS_SSOLOGIN_REQ : Msg.CS_LOGIN_REQ);
+        loginReq.WriteUInt16(version);
+        if (sso)
+        {
+            loginReq.WriteString(_cfg.SsoToken);
+        }
+        else
+        {
+            loginReq.WriteString("");                                  // Zombie3
+            loginReq.WriteString(Sha1Util.UpperHex(_cfg.Password));    // password (uppercase SHA1 hex)
+            loginReq.WriteString("");                                  // Zombie1
+            loginReq.WriteString("");                                  // Zombie2
+            loginReq.WriteString(_cfg.Account);
+        }
         loginReq.WriteInt64(0);                                    // dlCheck (exe checksum; ignored)
         loginReq.WriteInt64(Proto.ComputeLoginChecksum(Proto.ClientVersion));
         conn.Send(loginReq);
 
-        // A token that names a character: CS_SSOSTART_ACK comes before CS_LOGIN_ACK.
         uint ssoCharId = 0;
-        var ack = Expect(conn, sso ? null : Msg.CS_LOGIN_ACK, "CS_LOGIN_ACK");
-        if (sso && ack.Id == Msg.CS_SSOSTART_ACK)
+        var ack = Expect(conn, sso ? Msg.CS_SSOLOGIN_ACK : Msg.CS_LOGIN_ACK, sso ? "CS_SSOLOGIN_ACK" : "CS_LOGIN_ACK");
+        if (sso)     // the character to enter with (0: none), then the fields of CS_LOGIN_ACK
         {
-            (_cfg.GroupId, _cfg.Channel, ssoCharId) = (ack.ReadByte(), ack.ReadByte(), ack.ReadUInt32());
-            Log($"token: enter with char {ssoCharId} (group {_cfg.GroupId}, channel {_cfg.Channel})");
-            ack = Expect(conn, Msg.CS_LOGIN_ACK, "CS_LOGIN_ACK");
+            byte groupId = ack.ReadByte(), channel = ack.ReadByte();
+            ssoCharId = ack.ReadUInt32();
+            if (ssoCharId != 0)
+            {
+                (_cfg.GroupId, _cfg.Channel) = (groupId, channel);
+                Log($"token: enter with char {ssoCharId} (group {groupId}, channel {channel})");
+            }
         }
         byte result = ack.ReadByte();
         uint userId = ack.ReadUInt32();
@@ -343,10 +353,10 @@ public sealed class BotRunner
 
     // ---- helpers ------------------------------------------------------------------------------------
 
-    private static PacketReader Expect(BotConnection conn, ushort? id, string name)
+    private static PacketReader Expect(BotConnection conn, ushort id, string name)
     {
         var r = conn.Receive(Step);
-        if (id is not null && r.Id != id)     // null: any packet
+        if (r.Id != id)
             throw new InvalidOperationException($"expected {name} (0x{id:X4}) but got 0x{r.Id:X4}");
         return r;
     }

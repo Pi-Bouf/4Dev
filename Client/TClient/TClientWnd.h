@@ -377,8 +377,9 @@ public:
 	void SendCS_LOGIN_REQ(
 		CString strUserID,
 		CString strPasswd,
-		DWORD dwSiteCode = 0,
-		CString strSsoToken = "");
+		DWORD dwSiteCode = 0);
+
+	void SendCS_SSOLOGIN_REQ(CString strToken);
 
 	BOOL SelectSsoGroup();
 	BOOL StartSsoChar();
@@ -401,7 +402,7 @@ public:
 	int OnCS_CHARLIST_ACK( CTachyonSession *pSession, CPacket *pPacket);
 	int OnCS_LOGIN_ACK( CTachyonSession *pSession, CPacket *pPacket);
 	int OnCS_START_ACK( CTachyonSession *pSession, CPacket *pPacket);
-	int OnCS_SSOSTART_ACK( CTachyonSession *pSession, CPacket *pPacket);
+	int OnCS_SSOLOGIN_ACK( CTachyonSession *pSession, CPacket *pPacket);
 
 	int OnCS_CHANNELLIST_ACK( CTachyonSession *pSession, CPacket *pPacket);
 	int OnCS_VETERAN_ACK( CTachyonSession *pSession, CPacket *pPacket);

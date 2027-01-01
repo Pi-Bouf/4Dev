@@ -102,10 +102,12 @@ just sso-shortcut test MyChar           # same, with a shortcut on the desktop
 just sso-revoke test                    # cancels all the tokens of the account
 ```
 
-- The token travels in an unused string of `CS_LOGIN_REQ`, with an empty ID. `TLogin` still checks the bans and double logins.
-- For a character, `CS_SSOSTART_ACK` (world, channel, character) comes just before `CS_LOGIN_ACK`.
+- The token has its own packets, `CS_SSOLOGIN_REQ` and `CS_SSOLOGIN_ACK` (the character to enter with, then the fields of
+  `CS_LOGIN_ACK`). `CS_LOGIN_REQ` and `CS_LOGIN_ACK` did not change, so old clients and servers still work together.
+- `TLogin` still checks the bans and double logins.
 - A token can be used again until it expires or is revoked. Whoever has it can log in: keep the shortcut for yourself.
-- `TGlobal_gsp.dbo.TSSOTOKEN` (migration 024) only holds the SHA-256 of the tokens. The C++ server does not know them.
+- `TGlobal_gsp.dbo.TSSOTOKEN` (migration 024) only holds the SHA-256 of the tokens. The C++ server does not know them: it closes
+  the connection, and the client goes back to the login screen.
 
 ## Behaviour notes / known simplifications
 

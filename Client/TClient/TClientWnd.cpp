@@ -334,7 +334,7 @@ void CTClientWnd::OnConnect( CTachyonSession *pSession, int nErrorCode)
 				//m_pTNet->m_bValidLogin = TRUE;
 
 				if( pEditID->m_strText.IsEmpty() && !m_strSsoToken.IsEmpty() )
-					SendCS_LOGIN_REQ( "", "", 0, m_strSsoToken);
+					SendCS_SSOLOGIN_REQ( m_strSsoToken);
 				else
 					SendCS_LOGIN_REQ(
 						pEditID->m_strText,
@@ -653,7 +653,7 @@ void CTClientWnd::OnSessionMsg( CTachyonSession *pSession, CPacket *pPacket)
 	ON_TRECEIVE(CS_CHARLIST_ACK)
 	ON_TRECEIVE(CS_LOGIN_ACK)
 	ON_TRECEIVE(CS_START_ACK)
-	ON_TRECEIVE(CS_SSOSTART_ACK)
+	ON_TRECEIVE(CS_SSOLOGIN_ACK)
 
 	ON_TRECEIVE(CS_CHANNELLIST_ACK)
 	ON_TRECEIVE(CS_VETERAN_ACK)

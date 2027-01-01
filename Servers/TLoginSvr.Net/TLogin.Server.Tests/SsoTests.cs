@@ -45,8 +45,8 @@ public class SsoTests
     {
         var throttle = new LoginThrottle();
         for (int i = 0; i < LoginThrottle.MaxFailures; i++) throttle.TryBegin("127.0.0.1", "\tsso", out _);
-        var answers = await LoginAsync(EndToEndLoginTests.BuildService(throttle), SsoTokens.NewToken());
-        Assert.Equal([(Msg.CS_LOGIN_ACK, (byte)LoginResult.IpBlock)], answers.Select(a => (a.Id, a.ReadByte())));
+        var answer = await LoginAsync(EndToEndLoginTests.BuildService(throttle), SsoTokens.NewToken());
+        Assert.Equal(new Answer(Msg.CS_SSOLOGIN_ACK, 0, LoginResult.IpBlock, 0), answer);
     }
 
     [Fact]
@@ -58,17 +58,14 @@ public class SsoTests
 
         string token = await tokens.CreateAsync(account.Id, TimeSpan.FromMinutes(5));
         for (int i = 0; i < 2; i++)     // a token works more than once
-        {
-            var ok = Assert.Single(await LoginAsync(LiveService(), token));
-            Assert.Equal((Msg.CS_LOGIN_ACK, (byte)LoginResult.Success, account.Id), (ok.Id, ok.ReadByte(), ok.ReadUInt32()));
-        }
+            Assert.Equal(new Answer(Msg.CS_SSOLOGIN_ACK, 0, LoginResult.Success, account.Id), await LoginAsync(LiveService(), token));
 
         string expired = await tokens.CreateAsync(account.Id, TimeSpan.FromMinutes(-1));
-        Assert.Equal((byte)LoginResult.NoUser, Assert.Single(await LoginAsync(LiveService(), expired)).ReadByte());
-        Assert.Equal((byte)LoginResult.NoUser, Assert.Single(await LoginAsync(LiveService(), SsoTokens.NewToken())).ReadByte());
+        Assert.Equal(LoginResult.NoUser, (await LoginAsync(LiveService(), expired)).Result);
+        Assert.Equal(LoginResult.NoUser, (await LoginAsync(LiveService(), SsoTokens.NewToken())).Result);
 
         Assert.Equal(1, await tokens.RevokeAsync(account.Id));
-        Assert.Equal((byte)LoginResult.NoUser, Assert.Single(await LoginAsync(LiveService(), token)).ReadByte());
+        Assert.Equal(LoginResult.NoUser, (await LoginAsync(LiveService(), token)).Result);
     }
 
     [Fact]
@@ -76,8 +73,8 @@ public class SsoTests
     {
         if (!Live) return;
         await using var account = await TempAccount.CreateAsync();
-        Assert.Equal((byte)LoginResult.Success, Assert.Single(await LoginAsync(LiveService(), "", account.Name, TempAccount.Password)).ReadByte());
-        Assert.Equal((byte)LoginResult.InvalidPasswd, Assert.Single(await LoginAsync(LiveService(), "", account.Name, "wrong")).ReadByte());
+        Assert.Equal(new Answer(Msg.CS_LOGIN_ACK, 0, LoginResult.Success, account.Id), await LoginAsync(LiveService(), null, account.Name, TempAccount.Password));
+        Assert.Equal(LoginResult.InvalidPasswd, (await LoginAsync(LiveService(), null, account.Name, "wrong")).Result);
     }
 
     [Fact]
@@ -94,7 +91,7 @@ public class SsoTests
             other = (uint)id;
         }
         string token = await new SsoTokens(Global!).CreateAsync(account.Id, TimeSpan.FromMinutes(5), 1, 1, other);
-        Assert.Equal(Msg.CS_LOGIN_ACK, Assert.Single(await LoginAsync(LiveService(), token)).Id);     // logged in, but no CS_SSOSTART_ACK
+        Assert.Equal(new Answer(Msg.CS_SSOLOGIN_ACK, 0, LoginResult.Success, account.Id), await LoginAsync(LiveService(), token));     // logged in, but no character
     }
 
     private static LoginService LiveService() => new(
@@ -104,25 +101,30 @@ public class SsoTests
         new AutoPassHwidValidator(), new AutoPassTwoFactorValidator(), new NoOpEmailSender(),
         validateChecksum: true, NullLogger<LoginService>.Instance, sso: new SsoTokens(Global!));
 
-    /// <summary>Sends CS_LOGIN_REQ and returns the packets up to CS_LOGIN_ACK.</summary>
-    private static async Task<List<PacketReader>> LoginAsync(LoginService svc, string token, string user = "", string password = "")
+    private sealed record Answer(ushort Id, uint StartCharId, LoginResult Result, uint UserId);
+
+    /// <summary>Logs in with a token (CS_SSOLOGIN_REQ), or with a name and a password when it is null (CS_LOGIN_REQ).</summary>
+    private static async Task<Answer> LoginAsync(LoginService svc, string? token, string user = "", string password = "")
     {
         int port = EndToEndLoginTests.FreeTcpPort();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var listen = new PacketServer(NullLogger<PacketServer>.Instance).ListenAsync(port, svc.DispatchAsync, svc.OnConnectedAsync, cts.Token);
         using var client = await EndToEndLoginTests.ConnectWithRetryAsync("127.0.0.1", port, cts.Token);
 
-        var w = new PacketWriter(Msg.CS_LOGIN_REQ);
+        var w = new PacketWriter(token is null ? Msg.CS_LOGIN_REQ : Msg.CS_SSOLOGIN_REQ);
         w.WriteUInt16(Proto.ClientVersion);
-        w.WriteString(""); w.WriteString(password); w.WriteString(token); w.WriteString(""); w.WriteString(user);
+        if (token is not null) w.WriteString(token);
+        else { w.WriteString(""); w.WriteString(password); w.WriteString(""); w.WriteString(""); w.WriteString(user); }
         w.WriteInt64(0); w.WriteInt64(Proto.ComputeLoginChecksum(Proto.ClientVersion));
         client.Send(w);
 
-        var answers = new List<PacketReader>();
-        do answers.Add(client.Receive(TimeSpan.FromSeconds(10))); while (answers[^1].Id != Msg.CS_LOGIN_ACK);
+        var r = client.Receive(TimeSpan.FromSeconds(10));
+        uint startCharId = 0;
+        if (r.Id == Msg.CS_SSOLOGIN_ACK) { r.ReadByte(); r.ReadByte(); startCharId = r.ReadUInt32(); }
+        var answer = new Answer(r.Id, startCharId, (LoginResult)r.ReadByte(), r.ReadUInt32());
         cts.Cancel();
         try { await listen; } catch (OperationCanceledException) { }
-        return answers;
+        return answer;
     }
 
     private sealed class TempAccount : IAsyncDisposable

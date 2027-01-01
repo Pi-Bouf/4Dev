@@ -35,7 +35,10 @@ public static class Msg
     public const ushort CS_SECURITYCONFIRM_REQ = CS_LOGIN + 0x0018;
     public const ushort CS_SECURITYCONFIRM_ACK = CS_LOGIN + 0x0019;
     public const ushort CS_SECURITYRESULT_ACK = CS_LOGIN + 0x0020;
-    public const ushort CS_SSOSTART_ACK = CS_LOGIN + 0x0021;   // bGroupID, bChannel, dwCharID — not in the C++ server
+
+    // Login tokens: not in the C++ server, which closes the connection on an unknown packet.
+    public const ushort CS_SSOLOGIN_REQ = CS_LOGIN + 0x0021;   // wVersion, strToken, dlCheckFile, llChecksum
+    public const ushort CS_SSOLOGIN_ACK = CS_LOGIN + 0x0022;   // bGroupID, bChannel, dwCharID (0: none), then the fields of CS_LOGIN_ACK
 
     public const ushort CS_TERMINATE_REQ = CS_MAP + 0x01D2;
     public const ushort CS_BOWPLAYERNOTIFY_ACK = CS_MAP + 0x0373;
