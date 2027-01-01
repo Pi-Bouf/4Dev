@@ -4193,6 +4193,16 @@
 #define CS_SECURITYCONFIRM_REQ                  (CS_LOGIN + 0x0018)
 #define CS_SECURITYCONFIRM_ACK                  (CS_LOGIN + 0x0019)
 #define CS_SECURITYRESULT_ACK                   (CS_LOGIN + 0x0020)
+#define CS_SSOLOGIN_REQ                         (CS_LOGIN + 0x0021)	// log in with a token instead of CS_LOGIN_REQ
+// WORD wVersion
+// STRING strToken
+// INT64 dlCheckFile
+// INT64 llChecksum
+#define CS_SSOLOGIN_ACK                         (CS_LOGIN + 0x0022)
+// BYTE bGroupID
+// BYTE bChannel
+// DWORD dwCharID		the character to enter the map with, 0: none
+// then the same fields as CS_LOGIN_ACK
 
 #define CS_DONATELIFE_REQ                       (CS_MAP + 0x0386)
 #define CS_FINISHCOMPANIONTRANSFER_ACK          (CS_MAP + 0x0390)

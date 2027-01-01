@@ -57,7 +57,8 @@ public sealed class LoginWorker : BackgroundService
             global, groups, nation, veteran, userCounts,
             new AutoPassHwidValidator(), new AutoPassTwoFactorValidator(), new NoOpEmailSender(),
             _opt.ValidateClientChecksum,
-            _loggerFactory.CreateLogger<LoginService>());
+            _loggerFactory.CreateLogger<LoginService>(),
+            sso: new SsoTokens(_opt.Db.GlobalConnectionString));
 
         var server = new PacketServer(_loggerFactory.CreateLogger<PacketServer>());
         if (!string.IsNullOrWhiteSpace(_opt.ControlServerIp) &&

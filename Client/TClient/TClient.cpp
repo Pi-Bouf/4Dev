@@ -507,13 +507,22 @@ BOOL CTClientApp::InitInstance()
 		}
 		else
 		{
-			DWORD dwChannel = 1;
+			// <ip> <port> [<channel> | <login token>]
+			CTClientWnd *pWnd = (CTClientWnd *) m_pTachyonWnd;
+			CString vARG[3];
 
-			sscanf( m_lpCmdLine, "%s %d %d",
-				LPCTSTR(m_pTachyonWnd->m_strIPAddr),
-				&m_pTachyonWnd->m_dwPort,
-				&dwChannel);
-			((CTClientWnd *) m_pTachyonWnd)->m_bChannel = BYTE(dwChannel);
+			for( int i=0, n=0; i<3 && n != -1; i++)
+				vARG[i] = strCmdLine.Tokenize( _T(" "), n );
+
+			pWnd->m_strIPAddr = vARG[0];
+			if( !vARG[1].IsEmpty() )
+				pWnd->m_dwPort = atoi( vARG[1] );
+
+			pWnd->m_bChannel = 1;
+			if( vARG[2].Left(4) == _T("sso_") )
+				pWnd->m_strSsoToken = vARG[2];
+			else if( !vARG[2].IsEmpty() )
+				pWnd->m_bChannel = BYTE(atoi( vARG[2] ));
 		}
 	}
 

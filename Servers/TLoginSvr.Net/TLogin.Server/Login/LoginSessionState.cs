@@ -21,5 +21,8 @@ public sealed class LoginSessionState
     public string MacAddress { get; set; } = "";
     public string SecurityCode { get; set; } = "";
 
+    /// <summary>Logging in with a token: the answers are CS_SSOLOGIN_ACK instead of CS_LOGIN_ACK.</summary>
+    public bool TokenLogin { get; set; }
+
     public bool LoggedIn => UserId != 0;
 }

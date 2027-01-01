@@ -18,7 +18,7 @@ namespace TLogin.Server.Tests;
 /// </summary>
 public class EndToEndLoginTests
 {
-    private static int FreeTcpPort()
+    internal static int FreeTcpPort()
     {
         var l = new TcpListener(IPAddress.Loopback, 0);
         l.Start();
@@ -27,7 +27,7 @@ public class EndToEndLoginTests
         return port;
     }
 
-    private static LoginService BuildService(LoginThrottle? throttle = null)
+    internal static LoginService BuildService(LoginThrottle? throttle = null)
     {
         // The dummy connection string is never used on the version-reject path.
         var global = new GlobalDatabase("Server=localhost;Database=none;Integrated Security=false;User ID=x;Password=x;TrustServerCertificate=True");
@@ -106,7 +106,7 @@ public class EndToEndLoginTests
         try { await listen; } catch (OperationCanceledException) { }
     }
 
-    private static async Task<TcpTestClient> ConnectWithRetryAsync(string host, int port, CancellationToken ct)
+    internal static async Task<TcpTestClient> ConnectWithRetryAsync(string host, int port, CancellationToken ct)
     {
         for (int attempt = 0; attempt < 50; attempt++)
         {

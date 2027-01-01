@@ -91,6 +91,24 @@ Server, then run it.
 | `Nation` | `Login__Nation` | from `TGetNation` | optional locale override |
 | `ValidateClientChecksum` | `Login__ValidateClientChecksum` | true | enforce the client version checksum that `OnCS_LOGIN_REQ` validates |
 
+## Login tokens
+
+`TClient.exe <ip> <port> <token>` logs in by itself. A token made for a character also enters the map with it.
+
+```powershell
+just sso-token test                     # logs in, then shows the servers and the characters
+just sso-token test MyChar --days 30    # logs in and enters the map with MyChar (90 days by default)
+just sso-shortcut test MyChar           # same, with a shortcut on the desktop
+just sso-revoke test                    # cancels all the tokens of the account
+```
+
+- The token has its own packets, `CS_SSOLOGIN_REQ` and `CS_SSOLOGIN_ACK` (the character to enter with, then the fields of
+  `CS_LOGIN_ACK`). `CS_LOGIN_REQ` and `CS_LOGIN_ACK` did not change, so old clients and servers still work together.
+- `TLogin` still checks the bans and double logins.
+- A token can be used again until it expires or is revoked. Whoever has it can log in: keep the shortcut for yourself.
+- `TGlobal_gsp.dbo.TSSOTOKEN` (migration 024) only holds the SHA-256 of the tokens. The C++ server does not know them: it closes
+  the connection, and the client goes back to the login screen.
+
 ## Behaviour notes / known simplifications
 
 - **Anti-cheat (exec checksum / HWID / 2FA / email) is wired but disabled**, exactly as in the C++ build

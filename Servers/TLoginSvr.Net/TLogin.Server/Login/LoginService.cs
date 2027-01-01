@@ -24,6 +24,10 @@ public sealed class LoginService
     private readonly bool _validateChecksum;
     private readonly ILogger<LoginService> _log;
     private readonly LoginThrottle _throttle;
+    private readonly SsoTokens? _sso;
+
+    // The throttle's "account" for token logins: no real account name holds a tab.
+    private const string SsoThrottleKey = "\tsso";
 
     // Distinct registered-user count per world, used only to mark a group FULL for new players
     // (mirrors CTLoginSvrModule::m_mapCurrentUser).
@@ -40,8 +44,10 @@ public sealed class LoginService
         IEmailSender email,
         bool validateChecksum,
         ILogger<LoginService> log,
-        LoginThrottle? throttle = null)
+        LoginThrottle? throttle = null,
+        SsoTokens? sso = null)
     {
+        _sso = sso;
         _throttle = throttle ?? new LoginThrottle();
         _global = global;
         _groups = groups;
@@ -69,6 +75,7 @@ public sealed class LoginService
             switch (r.Id)
             {
                 case Msg.CS_LOGIN_REQ: await OnLoginAsync(conn, st, r); break;
+                case Msg.CS_SSOLOGIN_REQ: await OnSsoLoginAsync(conn, st, r); break;
                 case Msg.CS_AGREEMENT_REQ: await OnAgreementAsync(conn, st, r); break;
                 case Msg.CS_GROUPLIST_REQ: await OnGroupListAsync(conn, st, r); break;
                 case Msg.CS_CHANNELLIST_REQ: await OnChannelListAsync(conn, st, r); break;
@@ -98,6 +105,7 @@ public sealed class LoginService
 
     private async Task OnLoginAsync(PacketConnection conn, LoginSessionState st, PacketReader r)
     {
+        st.TokenLogin = false;
         ushort version = r.ReadUInt16();
         if (version != Proto.ClientVersion)
         {
@@ -127,6 +135,57 @@ public sealed class LoginService
             return; // C++ returns EC_SESSION_INVALIDCHAR without replying
         }
 
+        await AuthenticateAsync(conn, st, channeling, null);
+    }
+
+    // ----- CS_SSOLOGIN_REQ -----------------------------------------------------------------------
+
+    private async Task OnSsoLoginAsync(PacketConnection conn, LoginSessionState st, PacketReader r)
+    {
+        st.TokenLogin = true;
+        ushort version = r.ReadUInt16();
+        if (version != Proto.ClientVersion)
+        {
+            SendLoginAck(conn, st, LoginResult.Version, default);
+            return;
+        }
+
+        string token = r.ReadString();
+        _ = r.ReadInt64();                     // dlCheck, ignored as in CS_LOGIN_REQ
+        long checksumRecv = r.ReadInt64();
+        string ip = ClientIp(conn);
+
+        if (_validateChecksum && Proto.ComputeLoginChecksum(version) != checksumRecv)
+        {
+            _log.LogWarning("Token login from {Ip}: client checksum mismatch.", ip);
+            return;
+        }
+
+        if (!_throttle.TryBegin(ip, SsoThrottleKey, out var retryAfter))
+        {
+            _log.LogWarning("Token login from {Ip}: too many wrong tokens, locked for {Seconds} s.", ip, (int)retryAfter.TotalSeconds);
+            SendLoginAck(conn, st, LoginResult.IpBlock, default, "Too many wrong login tokens", retryAfter);
+            return;
+        }
+
+        var sso = _sso is null ? null : await _sso.UseAsync(token);
+        if (sso is null)
+        {
+            _log.LogInformation("Token login from {Ip}: unknown, expired or revoked token.", ip);
+            SendLoginAck(conn, st, LoginResult.NoUser, default);
+            return;
+        }
+        _throttle.Clear(ip, SsoThrottleKey);
+
+        // From here it is a normal login: TLogin still checks the bans and the double logins.
+        st.UserName = sso.UserName;
+        st.Password = sso.Password;
+        await AuthenticateAsync(conn, st, 0, sso);
+    }
+
+    /// <summary>Logs in <see cref="LoginSessionState.UserName"/>, from a password or a token (<paramref name="sso"/>), and answers.</summary>
+    private async Task AuthenticateAsync(PacketConnection conn, LoginSessionState st, byte channeling, SsoTokenRow? sso)
+    {
         string ip = ClientIp(conn);
         string hwid = ""; // HWID/MAC not carried in this build's CS_LOGIN_REQ
 
@@ -174,7 +233,8 @@ public sealed class LoginService
         if (result == LoginResult.Security && _twoFactor.IsTrusted(st.UserName, hwid, st.MacAddress, ""))
             result = LoginResult.Success;
 
-        SendLoginAck(conn, st, result, login);
+        var start = result == LoginResult.Success && sso is { CharId: not 0 } && await OwnsCharacterAsync(sso) ? sso : null;
+        SendLoginAck(conn, st, result, login, start: start);
 
         switch (result)
         {
@@ -192,6 +252,17 @@ public sealed class LoginService
         }
     }
 
+    /// <summary>False when the account does not own the token's character any more: the client then shows its usual lists.</summary>
+    private async Task<bool> OwnsCharacterAsync(SsoTokenRow sso)
+    {
+        if (_groups.TryGetValue(sso.GroupId, out var g) &&
+            (await g.Db.CharListAsync(sso.UserId)).Exists(c => c.CharId == sso.CharId))
+            return true;
+
+        _log.LogWarning("Token login '{User}': character {Char} of world {Group} is gone.", sso.UserName, sso.CharId, sso.GroupId);
+        return false;
+    }
+
     private static void Register(LoginSessionState st, LoginRow login)
     {
         st.UserId = login.UserId;
@@ -199,9 +270,15 @@ public sealed class LoginService
     }
 
     private void SendLoginAck(PacketConnection conn, LoginSessionState st, LoginResult result, LoginRow? login,
-        string? blockReason = null, TimeSpan blockTime = default)
+        string? blockReason = null, TimeSpan blockTime = default, SsoTokenRow? start = null)
     {
-        var w = new PacketWriter(Msg.CS_LOGIN_ACK);
+        var w = new PacketWriter(st.TokenLogin ? Msg.CS_SSOLOGIN_ACK : Msg.CS_LOGIN_ACK);
+        if (st.TokenLogin)                                       // the character to enter with, then the same fields
+        {
+            w.WriteByte(start?.GroupId ?? 0);
+            w.WriteByte(start?.Channel ?? 0);
+            w.WriteUInt32(start?.CharId ?? 0);
+        }
         w.WriteByte((byte)result);
         w.WriteUInt32(login?.UserId ?? 0);
         w.WriteUInt32(login?.CharId ?? 0);

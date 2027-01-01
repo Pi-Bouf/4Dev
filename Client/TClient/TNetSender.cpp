@@ -8,15 +8,9 @@
 #include "HwidManager.h" 
 #endif
 
-void CTClientWnd::SendCS_LOGIN_REQ(CString fixedUserID, CString fixedPassword, DWORD dwSiteCode)
+// What the login server expects for this client version.
+static INT64 GetLoginChecksum(WORD wVersion)
 {
-	CPacket vMSG;
-
-	WORD wVersion = TVERSION;
-	CString Zombie3 = 0;
-	CString Zombie2 = 0;
-	CString Zombie1 = 0;
-
 	INT64 llChecksum;
 	INT64 key = 0x336c3aebf71a8b08;
 
@@ -30,6 +24,33 @@ void CTClientWnd::SendCS_LOGIN_REQ(CString fixedUserID, CString fixedPassword, D
 		llChecksum ^= dwBody;
 		llChecksum += key;
 	}
+
+	return llChecksum;
+}
+
+void CTClientWnd::SendCS_SSOLOGIN_REQ(CString strToken)
+{
+	CPacket vMSG;
+
+	vMSG.SetID(CS_SSOLOGIN_REQ)
+		<< WORD(TVERSION)
+		<< strToken
+		<< theApp.m_dlCheckFile
+		<< GetLoginChecksum(TVERSION);
+
+	m_pTNet->Say(&vMSG);
+}
+
+void CTClientWnd::SendCS_LOGIN_REQ(CString fixedUserID, CString fixedPassword, DWORD dwSiteCode)
+{
+	CPacket vMSG;
+
+	WORD wVersion = TVERSION;
+	CString Zombie3 = 0;
+	CString Zombie2 = 0;
+	CString Zombie1 = 0;
+
+	INT64 llChecksum = GetLoginChecksum(wVersion);
 
 	vMSG.SetID(CS_LOGIN_REQ)
 		<< wVersion
