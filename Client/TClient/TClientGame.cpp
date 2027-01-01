@@ -1905,6 +1905,11 @@ void CTClientGame::ResetTFOG( BYTE bWATER)
 		m_pDevice->m_pDevice->SetRenderState( D3DRS_RANGEFOGENABLE, FALSE);
 	}
 
+	// Map objects lost in the fog fade out, once the view range pushed the object ranges past the fog
+	BYTE bFogCULL = m_fViewRange > 1.0f && vTFOG.m_bType == D3DFOG_LINEAR && vTFOG.m_fEND > vTFOG.m_fSTART;
+	CTClientObjBase::m_fFogCullSTART = bFogCULL ? vTFOG.m_fSTART : 0.0f;
+	CTClientObjBase::m_fFogCullEND = bFogCULL ? vTFOG.m_fEND : 0.0f;
+
 	m_dwFogCOLOR = D3DCOLOR_ARGB( 0xFF, vTFOG.m_bRValue, vTFOG.m_bGValue, vTFOG.m_bBValue);
 	m_pDevice->m_pDevice->SetRenderState( D3DRS_FOGCOLOR, m_dwFogCOLOR);
 	if( CTClientGame::g_TestEnableFOG )

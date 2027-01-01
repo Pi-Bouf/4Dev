@@ -6,6 +6,8 @@ public:
 	static CT3DVertex m_vTSQUARE;
 	static CFont *m_pFONT;
 	static FLOAT m_fCamDist;
+	static FLOAT m_fFogCullSTART;	// with the view range pushed back, the fog distances past which map objects fade out (0: off)
+	static FLOAT m_fFogCullEND;
 
 	static LPTEXTURESET m_pTSELECT;
 	static LPTEXTURESET m_pTSHADOW;

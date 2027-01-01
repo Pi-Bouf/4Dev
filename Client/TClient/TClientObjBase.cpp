@@ -12,6 +12,8 @@ VTOBJBASE CTClientObjBase::m_vTGARBAGE;
 
 FLOAT CTClientObjBase::m_fABOFFSET = 0.25f;
 FLOAT CTClientObjBase::m_fCamDist = 0.0f;
+FLOAT CTClientObjBase::m_fFogCullSTART = 0.0f;
+FLOAT CTClientObjBase::m_fFogCullEND = 0.0f;
 CFont *CTClientObjBase::m_pFONT = NULL;
 
 D3DXVECTOR3 CTClientObjBase::m_vADJACENCY[ADJACENCY_COUNT];
@@ -2846,6 +2848,13 @@ void CTClientObjBase::ResetVisible(CTClientCAM *pCamera,
 	{
 		FLOAT fDIST = m_fCamDIST - m_fSight;
 		BYTE bPrevAlpha = m_bAlpha;
+
+		// Lost in the fog: centered past the fog end, its mesh starting past the fog start. The map gives some
+		// objects a sight far bigger than their mesh so they stay in range from afar: with the view range pushed
+		// back they showed as flat fog-colored shapes against the sky, before the terrain in front of them.
+		if (m_fFogCullEND > 0.0f && m_fCamDIST > m_fFogCullEND && m_fCamDIST - m_fRadiusH > m_fFogCullSTART &&
+			m_bType != OT_PC && m_bType != OT_MON && m_bType != OT_NPC && m_bType != OT_RECALL && m_bType != OT_COMPANION && m_bType != OT_SELF)
+			fDIST = GetCullRANGE() + TALPHA_DIST;
 
 		if (!m_bFPView && CheckRequired() && fDIST < GetCullRANGE() && (!m_bHide || (m_bDetect && fDIST < GetCullRANGE() / 2.0f)))
 		{
